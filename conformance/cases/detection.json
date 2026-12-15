@@ -346,6 +346,11 @@
       "id": "detect-newline-in-ua",
       "fn": "detect",
       "user_agent": "Mozilla/5.0\nGooglebot/2.1"
+    },
+    {
+      "id": "detect-exclusion-x86-utf8-dot",
+      "fn": "detect",
+      "user_agent": "x86_\u00e9Googlebot"
     }
   ]
 }

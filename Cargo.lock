@@ -1629,6 +1629,7 @@ name = "laravel-rust-crawler-detect-core"
 version = "0.1.0"
 dependencies = [
  "regex",
+ "regex-syntax",
  "serde_json",
  "thiserror",
 ]

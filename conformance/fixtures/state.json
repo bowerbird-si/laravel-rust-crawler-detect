@@ -152,6 +152,40 @@
             }
         },
         {
+            "id": "state-zero-explicit-agent-falls-back-to-stored",
+            "in": {
+                "id": "state-zero-explicit-agent-falls-back-to-stored",
+                "fn": "sequence",
+                "ctor_user_agent": "Googlebot/2.1",
+                "steps": [
+                    {
+                        "op": "is_crawler",
+                        "user_agent": "0"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "user_agent": "00"
+                    }
+                ]
+            },
+            "out": {
+                "steps": [
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": true,
+                        "matches": "Googlebot",
+                        "user_agent": "Googlebot/2.1"
+                    },
+                    {
+                        "op": "is_crawler",
+                        "is_crawler": false,
+                        "matches": null,
+                        "user_agent": "Googlebot/2.1"
+                    }
+                ]
+            }
+        },
+        {
             "id": "state-set-headers-and-rebuild-user-agent",
             "in": {
                 "id": "state-set-headers-and-rebuild-user-agent",

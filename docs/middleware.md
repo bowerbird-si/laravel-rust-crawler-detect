@@ -18,7 +18,7 @@ Both the middleware and request helpers inspect the 11 canonical headers defined
 10. `X-Scanner` (`HTTP_X_SCANNER`)
 11. `Sec-CH-UA` (`HTTP_SEC_CH_UA`)
 
-Checking all 11 headers catches crawlers that send a normal browser `User-Agent` while identifying themselves in `From` or `Sec-CH-UA`. Repeated values for the same header are joined with `", "`.
+Checking all 11 headers catches crawlers that send a normal browser `User-Agent` while identifying themselves in `From` or `Sec-CH-UA`. Repeated values for the same header are joined with `", "`. If an ordinary HTTP name and a SAPI alias both normalize to the same name, the ordinary name wins. All recognized header values still count toward the adapter input budget.
 
 ## `DetectCrawler` middleware
 
@@ -61,7 +61,7 @@ pub fn routes(router: &mut Router) {
 }
 ```
 
-If `DetectCrawler` already ran on the request, `BlockCrawlers` reuses its attached `Detection` extension.
+`BlockCrawlers` reuses a successful middleware result from the same detector instance. The two default middleware constructors share a detector. To share a custom detector, pass clones of the same `Arc<CrawlerDetect>` to both. A different detector or an `Allow` fallback causes `BlockCrawlers` to evaluate the request with its own limits and input policy.
 
 ## Handling oversized or flooded headers
 
@@ -75,12 +75,12 @@ use laravel_rust_crawler_detect::{DetectCrawler, InvalidInputPolicy};
 let middleware = DetectCrawler::new().on_invalid_input(InvalidInputPolicy::Allow);
 ```
 
-See [Security](security.md) for why you should not place `InvalidInputPolicy::Allow` ahead of `BlockCrawlers`.
+`Allow` attaches an empty `Detection` when evaluation fails. A later `BlockCrawlers` still applies its own policy and rejects oversized headers with HTTP 431 by default.
 
 ## Request helpers and `Crawler` facade
 
 - `request.is_crawler()` / `is_crawler(&request)`: returns the middleware's cached decision when present, or evaluates request headers on demand.
-- `request.is_crawler_agent(ua)`: checks an explicit user-agent string without modifying the request's cached result.
+- `request.is_crawler_agent(ua)`: checks an explicit user-agent string without modifying the request's cached result. An empty string or `"0"` uses the request classification.
 - `request.crawler_matches()`: returns the matched signature (`Option<String>`).
 - `request.crawler()`: builds an owned `CrawlerDetect` initialized from the request headers.
 - `Crawler::is_crawler(ua)`, `Crawler::try_is_crawler(ua)`, `Crawler::detect(ua)`, `Crawler::detect_request(&request)`, and `Crawler::resolve(&app)`: facade helpers matching PHP's `Crawler` alias.

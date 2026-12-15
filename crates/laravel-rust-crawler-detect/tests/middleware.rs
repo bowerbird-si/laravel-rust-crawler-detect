@@ -4,13 +4,16 @@ use std::{error::Error, sync::Arc};
 
 use laravel::{
     Application,
-    axum::http::{HeaderValue, header::USER_AGENT},
+    axum::{
+        body::Body,
+        http::{self, HeaderValue, header::USER_AGENT},
+    },
     http::{Middleware, Next, Request, Response, StatusCode},
     testing::MakesHttpRequests,
 };
 use laravel_rust_crawler_detect::{
     BlockCrawlers, Crawler, CrawlerDetect, CrawlerDetectConfig, CrawlerDetectServiceProvider,
-    CrawlerRequestExt, DetectCrawler, InvalidInputPolicy, Limits,
+    CrawlerRequestExt, DetectCrawler, InvalidInputPolicy, Limits, detect_request,
 };
 
 const BOT: &str = "Googlebot/2.1";
@@ -100,7 +103,7 @@ async fn detect_crawler_middleware_handles_oversized_input_fail_closed_and_allow
 
 #[tokio::test]
 async fn block_crawlers_middleware_rejects_bots_and_allows_browsers() -> Result<(), Box<dyn Error>> {
-    let custom = CrawlerDetect::builder().crawlers(["^indexclient"]).build()?;
+    let custom = Arc::new(CrawlerDetect::builder().crawlers(["^indexclient"]).build()?);
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_routing(move |routing, _| {
@@ -108,9 +111,9 @@ async fn block_crawlers_middleware_rejects_bots_and_allows_browsers() -> Result<
                 router.get("/", classified).middleware(BlockCrawlers::new());
                 router
                     .get("/cached", classified)
-                    .middleware(DetectCrawler::with_detector(Arc::new(custom)))
+                    .middleware(DetectCrawler::with_detector(Arc::clone(&custom)))
                     .middleware(
-                        BlockCrawlers::new()
+                        BlockCrawlers::with_detector(custom)
                             .with_status(StatusCode::TOO_MANY_REQUESTS)
                             .with_body("Crawler traffic is blocked"),
                     );
@@ -143,10 +146,85 @@ async fn block_crawlers_middleware_rejects_bots_and_allows_browsers() -> Result<
 }
 
 #[tokio::test]
+async fn block_crawlers_enforces_stricter_limits_behind_detect_crawler() {
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(|routing, _| {
+            routing.routes(|router| {
+                let strict = Arc::new(CrawlerDetect::with_limits(
+                    Limits::default().with_max_input_bytes(16),
+                ));
+                router
+                    .get("/", classified)
+                    .middleware(DetectCrawler::new())
+                    .middleware(BlockCrawlers::with_detector(strict));
+            });
+        })
+        .create();
+
+    app.get("/").header("user-agent", "Mozilla").await.assert_ok();
+    app.get("/")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_status(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE);
+}
+
+#[tokio::test]
+async fn block_crawlers_rejects_oversized_behind_detect_crawler_allow() {
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(|routing, _| {
+            routing.routes(|router| {
+                router
+                    .get("/", classified)
+                    .middleware(DetectCrawler::new().on_invalid_input(InvalidInputPolicy::Allow))
+                    .middleware(BlockCrawlers::new());
+            });
+        })
+        .create();
+
+    app.get("/")
+        .header("user-agent", "x".repeat(Limits::default().max_input_bytes()))
+        .await
+        .assert_status(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE);
+}
+
+#[test]
+fn request_headers_canonical_collision_prefers_standard_http_header() -> Result<(), Box<dyn Error>> {
+    for (standard, alias) in [
+        ("User-Agent", "http_user_agent"),
+        ("From", "http_from"),
+        ("Sec-CH-UA", "http_sec_ch_ua"),
+    ] {
+        let pairs = [(standard, "Browser"), (alias, BOT)];
+        for headers in [pairs, [pairs[1], pairs[0]]] {
+            let mut request = http::Request::builder();
+            for (name, value) in headers {
+                request = request.header(name, value);
+            }
+            let request = Request::from_http(request.body(Body::empty())?);
+            assert_eq!(detect_request(&request)?.user_agent(), Some("Browser "));
+            assert!(!request.is_crawler());
+        }
+    }
+    let request = Request::from_http(
+        http::Request::builder()
+            .header(USER_AGENT, BOT)
+            .body(Body::empty())?,
+    );
+    assert!(request.is_crawler_agent(""));
+    assert!(request.is_crawler_agent("0"));
+    assert!(!request.is_crawler_agent("00"));
+    Ok(())
+}
+
+#[tokio::test]
 async fn provider_boot_validates_config_and_registers_singleton() -> Result<(), Box<dyn Error>> {
     let app = Application::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_env("CRAWLER_DETECT_MAX_HEADERS", "32")
+        .with_env("CRAWLER_DETECT_MAX_PATTERNS", "10")
+        .with_env("CRAWLER_DETECT_MAX_INPUT_BYTES", "")
         .with_providers(|providers| {
             providers.add(CrawlerDetectServiceProvider::new());
         })
@@ -155,6 +233,12 @@ async fn provider_boot_validates_config_and_registers_singleton() -> Result<(), 
             let from_container = container.resolve::<CrawlerDetect>().await?;
             assert!(Arc::ptr_eq(&from_facade, &from_container));
             assert_eq!(from_facade.limits().max_headers(), 32);
+            assert_eq!(from_facade.limits().max_patterns(), 10);
+            assert_eq!(
+                from_facade.limits().max_input_bytes(),
+                Limits::default().max_input_bytes()
+            );
+            assert_eq!(from_facade.get_user_agent(), None);
             Ok(())
         })
         .create();
@@ -163,6 +247,7 @@ async fn provider_boot_validates_config_and_registers_singleton() -> Result<(), 
     for (key, value) in [
         ("CRAWLER_DETECT_MAX_INPUT_BYTES", "0"),
         ("CRAWLER_DETECT_MAX_HEADERS", "invalid"),
+        ("CRAWLER_DETECT_MAX_PATTERNS", "-1"),
         ("CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES", "0"),
         ("CRAWLER_DETECT_MAX_DFA_SIZE_BYTES", "invalid"),
     ] {

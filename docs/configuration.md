@@ -4,16 +4,17 @@ Configure byte length caps, header count limits, regex compilation budgets, and 
 
 ## Environment variables
 
-`CrawlerDetectServiceProvider` discovers `CrawlerDetectConfig` from four optional positive integer environment variables:
+`CrawlerDetectServiceProvider` discovers `CrawlerDetectConfig` from five optional positive integer environment variables.
 
 | Environment variable | Default | Meaning |
 | --- | ---: | --- |
 | `CRAWLER_DETECT_MAX_INPUT_BYTES` | `16384` | Maximum byte length of a single user-agent string or combined UA header value |
 | `CRAWLER_DETECT_MAX_HEADERS` | `256` | Maximum number of header entries inspected per request |
-| `CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES` | `2097152` | Maximum compiled NFA size in bytes per regex expression (2 MiB) |
-| `CRAWLER_DETECT_MAX_DFA_SIZE_BYTES` | `2097152` | Maximum compiled DFA cache size in bytes per regex expression (2 MiB) |
+| `CRAWLER_DETECT_MAX_PATTERNS` | `2048` | Maximum patterns per custom crawler or exclusion list |
+| `CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES` | `2097152` | Source byte limit and approximate compiled size limit per regex expression (2 MiB) |
+| `CRAWLER_DETECT_MAX_DFA_SIZE_BYTES` | `2097152` | Approximate lazy DFA cache budget in bytes per regex expression (2 MiB) |
 
-Any setting of `0` or any non-integer value causes `CrawlerDetectConfig::validate()` to return `ConfigError::InvalidLimit`, failing application boot early so misconfiguration never runs silently.
+Unset and empty values use the defaults. Zero, negative, and non-numeric values fail application boot with `ConfigError::InvalidLimit`. The DFA limit controls the lazy cache. A small budget can cause the engine to fall back to another matching strategy without a compilation error.
 
 ## Passing configured limits to middleware
 
@@ -34,7 +35,7 @@ async fn build_middleware(app: &Container) -> laravel::Result<(DetectCrawler, Bl
 
 ## Programmatic limits and custom patterns
 
-Use `Limits` and `CrawlerDetect::builder()` when you need custom bounds, custom crawler regexes, custom exclusions, or a custom header allowlist:
+Use `Limits` and `CrawlerDetect::builder()` for trusted startup configuration, including custom patterns and header allowlists. Pass untrusted request headers to `try_with_headers` or `detect_headers`. The builder checks pattern count and source size at `build()`.
 
 ```rust
 use laravel_rust_crawler_detect_core::{CrawlerDetect, CrawlerDetectError, Limits};
@@ -53,7 +54,7 @@ fn custom_detector() -> Result<CrawlerDetect, CrawlerDetectError> {
 }
 ```
 
-Custom patterns use Rust `regex` syntax with ASCII case folding and ASCII `\d` by default. PCRE lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) and backreferences are rejected with `CrawlerDetectError::InvalidPattern`.
+Custom patterns use Rust byte-regex syntax with ASCII case folding and ASCII `\d` by default. A dot consumes one byte in this mode. Exclusions use repeated regex searches, which may take quadratic time in the bounded input length for patterns with overlapping wildcards. [Security guide](security.md#regex-costs-and-resource-limits) PCRE lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) and backreferences are rejected with `CrawlerDetectError::InvalidPattern`.
 
 ## Error reference
 
@@ -62,5 +63,6 @@ Custom patterns use Rust `regex` syntax with ASCII case folding and ASCII `\d` b
 | `ConfigError` | `InvalidLimit(&'static str)` | An environment variable or configured limit is zero or not a valid positive integer |
 | `CrawlerDetectError` | `InputTooLong { len, max }` | User-agent string or combined UA headers exceed `max_input_bytes` |
 | `CrawlerDetectError` | `TooManyHeaders { count, max }` | Header map contains more entries than `max_headers` |
+| `CrawlerDetectError` | `TooManyPatterns { count, max }` | A custom list contains more than `max_patterns` entries |
 | `CrawlerDetectError` | `InvalidPattern { pattern, message }` | A custom pattern uses invalid syntax or unsupported PCRE lookaround/backreferences |
-| `CrawlerDetectError` | `RegexLimitExceeded { message }` | A pattern list exceeds `max_regex_size_bytes` or `max_dfa_size_bytes` |
+| `CrawlerDetectError` | `RegexLimitExceeded { message }` | The source or approximate compiled size exceeds `max_regex_size_bytes` |

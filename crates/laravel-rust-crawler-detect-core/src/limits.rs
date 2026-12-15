@@ -2,6 +2,8 @@
 pub const DEFAULT_MAX_INPUT_BYTES: usize = 16_384;
 /// Default maximum number of header entries inspected per operation.
 pub const DEFAULT_MAX_HEADERS: usize = 256;
+/// Default maximum number of patterns in each custom list.
+pub const DEFAULT_MAX_PATTERNS: usize = 2_048;
 /// Default approximate regex compilation limit in bytes, per expression.
 pub const DEFAULT_MAX_REGEX_SIZE_BYTES: usize = 2 * 1024 * 1024;
 /// Default approximate lazy DFA cache limit in bytes, per expression.
@@ -20,6 +22,7 @@ pub const DEFAULT_MAX_DFA_SIZE_BYTES: usize = 2 * 1024 * 1024;
 pub struct Limits {
     max_input_bytes: usize,
     max_headers: usize,
+    max_patterns: usize,
     max_regex_size_bytes: usize,
     max_dfa_size_bytes: usize,
 }
@@ -29,6 +32,7 @@ impl Default for Limits {
         Self {
             max_input_bytes: DEFAULT_MAX_INPUT_BYTES,
             max_headers: DEFAULT_MAX_HEADERS,
+            max_patterns: DEFAULT_MAX_PATTERNS,
             max_regex_size_bytes: DEFAULT_MAX_REGEX_SIZE_BYTES,
             max_dfa_size_bytes: DEFAULT_MAX_DFA_SIZE_BYTES,
         }
@@ -37,24 +41,60 @@ impl Default for Limits {
 
 impl Limits {
     /// Sets the byte limit for user agents and flattened header values.
+    ///
+    /// ```
+    /// use laravel_rust_crawler_detect_core::Limits;
+    /// let limits = Limits::default().with_max_input_bytes(4096);
+    /// assert_eq!(limits.max_input_bytes(), 4096);
+    /// ```
     pub fn with_max_input_bytes(mut self, bytes: usize) -> Self {
         self.max_input_bytes = bytes;
         self
     }
 
     /// Sets the entry limit for HTTP headers, including unrecognized names.
+    ///
+    /// ```
+    /// use laravel_rust_crawler_detect_core::Limits;
+    /// let limits = Limits::default().with_max_headers(32);
+    /// assert_eq!(limits.max_headers(), 32);
+    /// ```
     pub fn with_max_headers(mut self, count: usize) -> Self {
         self.max_headers = count;
         self
     }
 
-    /// Sets the approximate byte limit for each compiled regex.
+    /// Sets the pattern count limit for each custom crawler or exclusion list.
+    ///
+    /// ```
+    /// use laravel_rust_crawler_detect_core::Limits;
+    /// let limits = Limits::default().with_max_patterns(128);
+    /// assert_eq!(limits.max_patterns(), 128);
+    /// ```
+    pub fn with_max_patterns(mut self, count: usize) -> Self {
+        self.max_patterns = count;
+        self
+    }
+
+    /// Sets the source byte limit and approximate compiled size limit per expression.
+    ///
+    /// ```
+    /// use laravel_rust_crawler_detect_core::Limits;
+    /// let limits = Limits::default().with_max_regex_size_bytes(1_048_576);
+    /// assert_eq!(limits.max_regex_size_bytes(), 1_048_576);
+    /// ```
     pub fn with_max_regex_size_bytes(mut self, bytes: usize) -> Self {
         self.max_regex_size_bytes = bytes;
         self
     }
 
     /// Sets the approximate lazy DFA cache capacity for each regex.
+    ///
+    /// ```
+    /// use laravel_rust_crawler_detect_core::Limits;
+    /// let limits = Limits::default().with_max_dfa_size_bytes(1_048_576);
+    /// assert_eq!(limits.max_dfa_size_bytes(), 1_048_576);
+    /// ```
     pub fn with_max_dfa_size_bytes(mut self, bytes: usize) -> Self {
         self.max_dfa_size_bytes = bytes;
         self
@@ -70,7 +110,12 @@ impl Limits {
         self.max_headers
     }
 
-    /// Returns the approximate compiled regex size limit in bytes.
+    /// Returns the pattern count limit for each custom list.
+    pub fn max_patterns(&self) -> usize {
+        self.max_patterns
+    }
+
+    /// Returns the regex source and approximate compiled size limit in bytes.
     pub fn max_regex_size_bytes(&self) -> usize {
         self.max_regex_size_bytes
     }

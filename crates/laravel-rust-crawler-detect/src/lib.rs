@@ -20,9 +20,9 @@ pub use config::{ConfigError, CrawlerDetectConfig};
 pub use facade::Crawler;
 pub use laravel_rust_crawler_detect_core::{
     CrawlerDetect, CrawlerDetectBuilder, CrawlerDetectError, DEFAULT_MAX_DFA_SIZE_BYTES, DEFAULT_MAX_HEADERS,
-    DEFAULT_MAX_INPUT_BYTES, DEFAULT_MAX_REGEX_SIZE_BYTES, Detection, HeaderValues, Limits, RAW_CRAWLERS,
-    RAW_EXCLUSIONS, UA_HTTP_HEADERS, UPSTREAM_COMMIT, UPSTREAM_VERSION, compile_regex,
-    default_ua_http_headers,
+    DEFAULT_MAX_INPUT_BYTES, DEFAULT_MAX_PATTERNS, DEFAULT_MAX_REGEX_SIZE_BYTES, Detection, HeaderValues,
+    IntoHeaderValues, Limits, RAW_CRAWLERS, RAW_EXCLUSIONS, UA_HTTP_HEADERS, UPSTREAM_COMMIT,
+    UPSTREAM_VERSION, compile_regex, default_ua_http_headers,
 };
 pub use middleware::{BlockCrawlers, DetectCrawler, InvalidInputPolicy};
 pub use provider::CrawlerDetectServiceProvider;

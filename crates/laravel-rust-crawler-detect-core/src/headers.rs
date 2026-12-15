@@ -69,22 +69,115 @@ impl From<Cow<'_, str>> for HeaderValues {
     }
 }
 
-impl HeaderValues {
+mod sealed {
+    pub trait Sealed {}
+}
+
+/// A scalar or list of header values, as accepted by PHP's `normaliseHeaderValue`.
+///
+/// The detector measures the value before allocating or joining it.
+///
+/// ```
+/// use laravel_rust_crawler_detect_core::IntoHeaderValues;
+///
+/// assert_eq!(["é", "bot"].as_slice().flattened_len(), 7);
+/// ```
+pub trait IntoHeaderValues: sealed::Sealed + Into<HeaderValues> {
+    /// Returns the byte length after joining the values with `", "`.
+    fn flattened_len(&self) -> usize;
+
+    /// Returns the scalar or joins the values with `", "`.
+    fn into_flattened(self) -> String;
+}
+
+fn joined_len<T: AsRef<str>>(values: &[T]) -> usize {
+    let separators = values.len().saturating_sub(1).saturating_mul(2);
+    values
+        .iter()
+        .fold(separators, |len, value| len.saturating_add(value.as_ref().len()))
+}
+
+macro_rules! scalar_values {
+    ($($ty:ty => $flatten:expr),+ $(,)?) => {$(
+        impl sealed::Sealed for $ty {}
+
+        impl IntoHeaderValues for $ty {
+            fn flattened_len(&self) -> usize {
+                self.len()
+            }
+
+            fn into_flattened(self) -> String {
+                ($flatten)(self)
+            }
+        }
+    )+};
+}
+
+scalar_values! {
+    &str => str::to_owned,
+    String => std::convert::identity,
+    &String => String::clone,
+    Cow<'_, str> => Cow::into_owned,
+}
+
+macro_rules! list_values {
+    ($($ty:ty),+ $(,)?) => {$(
+        impl sealed::Sealed for $ty {}
+
+        impl IntoHeaderValues for $ty {
+            fn flattened_len(&self) -> usize {
+                joined_len(self.as_ref())
+            }
+
+            fn into_flattened(self) -> String {
+                self.join(", ")
+            }
+        }
+    )+};
+}
+
+list_values!(&[&str], &[String], Vec<String>);
+
+impl From<&String> for HeaderValues {
+    fn from(value: &String) -> Self {
+        value.as_str().into()
+    }
+}
+
+impl From<&HeaderValues> for HeaderValues {
+    fn from(value: &HeaderValues) -> Self {
+        value.clone()
+    }
+}
+
+impl sealed::Sealed for HeaderValues {}
+impl sealed::Sealed for &HeaderValues {}
+
+impl IntoHeaderValues for HeaderValues {
+    fn flattened_len(&self) -> usize {
+        (&self).flattened_len()
+    }
+
+    fn into_flattened(self) -> String {
+        match self.0 {
+            Values::Single(value) => value,
+            Values::Multiple(values) => values.into_flattened(),
+        }
+    }
+}
+
+impl IntoHeaderValues for &HeaderValues {
     fn flattened_len(&self) -> usize {
         match &self.0 {
             Values::Single(value) => value.len(),
-            Values::Multiple(values) => values
-                .iter()
-                .fold(values.len().saturating_sub(1).saturating_mul(2), |len, value| {
-                    len.saturating_add(value.len())
-                }),
+            Values::Multiple(values) => values.flattened_len(),
         }
     }
 
-    fn flatten(self) -> String {
-        match self.0 {
-            Values::Single(value) => value,
-            Values::Multiple(values) => values.join(", "),
+    fn into_flattened(self) -> String {
+        match &self.0 {
+            Values::Single(value) => value.clone(),
+            Values::Multiple(values) => values.as_slice().into_flattened(),
         }
     }
 }
@@ -116,7 +209,7 @@ pub(crate) fn canonical_name(name: &str) -> String {
     )
 }
 
-pub(crate) fn collect_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+pub(crate) fn collect_headers<K: AsRef<str>, V: IntoHeaderValues>(
     headers: impl IntoIterator<Item = (K, V)>,
     allowed: &[Cow<'static, str>],
     limits: Limits,
@@ -140,9 +233,8 @@ pub(crate) fn collect_headers<K: AsRef<str>, V: Into<HeaderValues>>(
                     .eq(suffix.iter().copied())
         });
         if let Some(canonical) = canonical {
-            let value = value.into();
             limits.check_input(value.flattened_len())?;
-            stored.insert(canonical.clone(), value.flatten());
+            stored.insert(canonical.clone(), value.into_flattened());
         }
     }
     Ok(stored)

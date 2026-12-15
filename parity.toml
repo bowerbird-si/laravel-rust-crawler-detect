@@ -26,7 +26,7 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 101
+count = 103
 source = "self"
 
 [parity]
@@ -55,7 +55,7 @@ status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-crawler-detect-core/tests/conformance.rs::detection_fixtures_match_php",
-  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builtin_ascii_folding_scalar_dots_and_php_trim",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builtin_ascii_folding_byte_dots_and_php_trim",
   "conformance/cases/detection.json#detect-googlebot",
   "conformance/cases/detection.json#detect-browser-chrome-windows",
 ]
@@ -70,6 +70,7 @@ tests = [
   "conformance/cases/state.json#state-explicit-agent-does-not-mutate-stored-agent",
   "conformance/cases/state.json#state-matches-reset-across-calls",
   "conformance/cases/state.json#state-empty-explicit-agent-falls-back-to-stored",
+  "conformance/cases/state.json#state-zero-explicit-agent-falls-back-to-stored",
 ]
 
 [[ability]]
@@ -149,6 +150,7 @@ core = true
 tests = [
   "crates/laravel-rust-crawler-detect-core/tests/conformance.rs::detection_fixtures_match_php",
   "conformance/cases/detection.json#detect-exclusion-cubot",
+  "conformance/cases/detection.json#detect-exclusion-x86-utf8-dot",
   "conformance/cases/detection.json#detect-exclusion-preserves-name-intelligence",
   "conformance/cases/detection.json#detect-only-excluded-tokens",
 ]
@@ -219,10 +221,29 @@ id = "crawler_detect.input_bounds"
 upstream = "CrawlerDetect::isCrawler() PCRE limit error handling (pcre.backtrack_limit)"
 status = "diverged"
 core = false
-reason = "Linear-time regex evaluation cannot suffer catastrophic backtracking; instead the port enforces configurable Limits on input bytes (default 16,384), header count (default 256), and regex size, returning typed errors on fallible APIs and false on infallible is_crawler."
+reason = "The port uses a regex engine without catastrophic backtracking and enforces configurable Limits on input bytes, header count, custom pattern count, and regex size. Fallible APIs return typed errors and infallible is_crawler returns false."
 tests = [
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::input_and_header_limits_enforced",
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::compiled_regex_limit_is_enforced",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::custom_patterns_have_count_and_source_budgets",
+]
+
+[[ability]]
+id = "crawler_detect.fixtures.crawlers"
+upstream = "Crawlers::getAll() supplies the ordered crawler patterns exposed in Rust as RAW_CRAWLERS"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::upstream_fixture_constants_match_expected_counts_and_invariants",
+]
+
+[[ability]]
+id = "crawler_detect.fixtures.exclusions"
+upstream = "Exclusions::getAll() supplies the ordered exclusion patterns exposed in Rust as RAW_EXCLUSIONS"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::upstream_fixture_constants_match_expected_counts_and_invariants",
 ]
 
 # ---------------------------------------------------------------------------
@@ -232,22 +253,21 @@ tests = [
 [[ability]]
 id = "laravel.service_provider"
 upstream = "LaravelCrawlerDetectServiceProvider registers CrawlerDetect singleton and alias"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Register the provider explicitly with providers.add(CrawlerDetectServiceProvider::new()). The type-keyed singleton is built from CrawlerDetectConfig without Composer auto-discovery, the LaravelCrawlerDetect string alias, or an ambient initial request."
 tests = [
-  "crates/laravel-rust-crawler-detect/tests/conformance.rs::service_provider_singleton_and_facade_match_php",
   "crates/laravel-rust-crawler-detect/tests/middleware.rs::provider_boot_validates_config_and_registers_singleton",
-  "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
-  "conformance/cases/laravel.json#laravel-provider-facade-browser-with-override",
 ]
 
 [[ability]]
 id = "laravel.facade"
 upstream = "LaravelCrawlerDetect facade (Crawler alias) exposes detection methods"
-status = "covered"
+status = "diverged"
 core = true
+reason = "Rust exposes stateless Crawler helpers and Crawler::resolve(&app) for the application singleton. The PHP facade forwards mutable setUserAgent, setHttpHeaders, getUserAgent and getMatches calls to its container-backed detector."
 tests = [
-  "crates/laravel-rust-crawler-detect/tests/conformance.rs::service_provider_singleton_and_facade_match_php",
+  "crates/laravel-rust-crawler-detect/tests/conformance.rs::facade_classification_matches_php",
   "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
   "conformance/cases/laravel.json#laravel-provider-facade-browser-with-override",
 ]
@@ -255,23 +275,11 @@ tests = [
 [[ability]]
 id = "laravel.request_helpers"
 upstream = "Request::crawler() and Request::isCrawler(?string $userAgent = null) request-scoped macros"
-status = "covered"
+status = "diverged"
 core = true
+reason = "CrawlerRequestExt::crawler() returns a fresh owned detector on each call. Middleware caches an immutable Detection in request extensions, and is_crawler_agent() leaves request match state untouched. PHP caches its mutable detector in request attributes."
 tests = [
-  "crates/laravel-rust-crawler-detect/tests/conformance.rs::request_helpers_scoped_and_isolated_match_php",
+  "crates/laravel-rust-crawler-detect/tests/conformance.rs::request_helper_classification_matches_php",
   "conformance/cases/laravel.json#laravel-request-macros-scoped-and-isolated",
   "conformance/cases/laravel.json#laravel-request-macros-from-header",
-]
-
-[[ability]]
-id = "laravel.middleware"
-upstream = "Request middleware for attaching crawler detection and optional bot blocking"
-status = "covered"
-core = true
-tests = [
-  "crates/laravel-rust-crawler-detect/tests/middleware.rs::detect_crawler_middleware_attaches_detection_for_bots_and_browsers",
-  "crates/laravel-rust-crawler-detect/tests/middleware.rs::detect_crawler_middleware_handles_oversized_input_fail_closed_and_allow",
-  "crates/laravel-rust-crawler-detect/tests/middleware.rs::block_crawlers_middleware_rejects_bots_and_allows_browsers",
-  "crates/laravel-rust-crawler-detect/tests/middleware.rs::request_headers_handle_multi_value_and_non_utf8_safely",
-  "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
 ]

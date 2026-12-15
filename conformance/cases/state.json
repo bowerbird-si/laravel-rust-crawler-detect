@@ -60,6 +60,21 @@
       ]
     },
     {
+      "id": "state-zero-explicit-agent-falls-back-to-stored",
+      "fn": "sequence",
+      "ctor_user_agent": "Googlebot/2.1",
+      "steps": [
+        {
+          "op": "is_crawler",
+          "user_agent": "0"
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "00"
+        }
+      ]
+    },
+    {
       "id": "state-set-headers-and-rebuild-user-agent",
       "fn": "sequence",
       "headers": {

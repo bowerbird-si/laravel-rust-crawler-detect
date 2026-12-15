@@ -9,6 +9,8 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
+laravel-rust = { version = "0.3", default-features = false }
+laravel-rust-crawler-detect = { path = "../crates/laravel-rust-crawler-detect" }
 laravel-rust-crawler-detect-core = { path = "../crates/laravel-rust-crawler-detect-core" }
 
 [[bin]]
@@ -28,6 +30,13 @@ bench = false
 [[bin]]
 name = "compile_regex"
 path = "fuzz_targets/compile_regex.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "laravel_request"
+path = "fuzz_targets/laravel_request.rs"
 test = false
 doc = false
 bench = false

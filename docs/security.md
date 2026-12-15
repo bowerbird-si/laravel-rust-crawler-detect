@@ -1,31 +1,25 @@
 # Security
 
-Understand the trust boundaries, resource bounds, middleware fail-closed defaults, and non-goals of crawler detection on untrusted HTTP headers.
+Understand the trust boundaries, resource bounds, and middleware rejection defaults for crawler detection on untrusted HTTP headers.
 
-To report a vulnerability privately, see the [security policy](../SECURITY.md). The full threat analysis lives in [design/threat-model.md](../design/threat-model.md).
+The security policy explains how to report a vulnerability privately. [Security policy](../SECURITY.md)
 
-## Crawler detection is not authentication
+## Crawler detection is a heuristic
 
-`User-Agent`, `From`, `Sec-CH-UA`, and proxy headers are attacker-controlled text. Any client can claim to be `Googlebot` or disguise a scraper as a desktop browser.
+Clients control the contents of `User-Agent`, `From`, `Sec-CH-UA`, and proxy headers. Any client can claim to be Googlebot or disguise a scraper as a browser. Use authentication and authorization for privileged access. To verify a search crawler's identity, check the client IP against the operator's published ranges or use forward-confirmed reverse DNS.
 
-- Never grant privileged access, bypass paywalls, or skip authentication based solely on `is_crawler()`.
-- When verifying a specific search engine crawler (such as Googlebot or Bingbot), verify the client IP via forward-confirmed reverse DNS or the crawler operator's published IP ranges.
+## Regex costs and resource limits
 
-## Linear-time matching and bounded resource usage
+The crawler matcher uses Rust byte regexes with a linear ASCII scan for the built-in Yandex rule. A single regex search takes at most `O(m * n)` time for a compiled expression of size `m` and an input of `n` bytes. Exclusion removal uses repeated searches via `replace_all`. The 53 built-in exclusions run on bounded input. Custom exclusions with overlapping wildcards can take `O(m * n^2)` time within that same limit. [Regex time complexity](https://docs.rs/regex/1/regex/bytes/struct.Regex.html#method.replace_all)
 
-All built-in and custom pattern evaluation runs on Rust's finite-automaton `regex` engine, which guarantees linear-time execution with zero backtracking:
+`Limits` caps the user agent at 16,384 bytes and the header count at 256 entries by default. Regex source and approximate compiled size are capped at 2 MiB per expression. Each custom list can contain up to 2,048 patterns. The separate DFA limit controls the approximate capacity of the lazy cache.
 
-- The built-in `Yandex(?!Search)` rule is evaluated by a dedicated linear ASCII byte scan instead of a backtracking regex engine.
-- `Limits` caps input size (`16,384` bytes by default), inspected header count (`256` entries by default), and compiled regex NFA/DFA size (`2 MiB` per expression by default).
-- Only the 11 canonical UA headers are stored; unrelated headers such as large `Cookie` values are skipped without allocating or triggering `InputTooLong` (while still counting toward `max_headers`).
-- All library crates enforce `#![forbid(unsafe_code)]`, `clippy::unwrap_used = "deny"`, and `clippy::expect_used = "deny"`.
+Use `CrawlerDetect::builder()` for trusted startup configuration. Pass untrusted request headers to `try_with_headers` or `detect_headers`. Unrelated headers count toward the entry limit and are skipped without copying their values. Use the fallible APIs to handle oversized input explicitly.
 
-## Middleware fail-closed guidance
+## Middleware input policy
 
-- `DetectCrawler` and `BlockCrawlers` both default to `InvalidInputPolicy::Reject(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE)` (HTTP `431`), so oversized or flooded headers cannot bypass bot blocking.
-- Do **not** mount `DetectCrawler::new().on_invalid_input(InvalidInputPolicy::Allow)` in front of `BlockCrawlers`. `BlockCrawlers` reuses any `Detection` extension already attached by `DetectCrawler`, so `Allow` would let oversized headers pass through as non-crawlers.
-- Use `try_is_crawler`, `detect`, or `detect_headers` (rather than infallible `is_crawler`) whenever your application enforces access or rate limits, so `CrawlerDetectError::InputTooLong` and `CrawlerDetectError::TooManyHeaders` are handled explicitly.
+`DetectCrawler` and `BlockCrawlers` return HTTP 431 for oversized or flooded headers by default. `BlockCrawlers` trusts a cached result only when the same detector evaluated the request successfully. An earlier `Allow` fallback or a result from a detector with different limits triggers evaluation with the blocking middleware's configuration. [Middleware guide](middleware.md)
 
 ## Fuzzing
 
-Three libFuzzer targets under `fuzz/` exercise untrusted user-agent strings, arbitrary header maps, and custom pattern lists with committed seed corpora.
+Four libFuzzer targets cover user-agent strings, generic header lists, custom pattern compilation, and real Laravel requests with raw HTTP header values. The seeds include repeated headers, malformed UTF-8 bytes, canonical-name collisions, and exact and exceeded length limits. [Threat model](../design/threat-model.md)

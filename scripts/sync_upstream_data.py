@@ -22,6 +22,12 @@ PCRE_UNSUPPORTED_RE = re.compile(r"\(\?[=!<]|\\[1-9]|[*+?]\+|\(\?>|\\K|\\G|\\Q|\
 KNOWN_LOOKAROUND_PATTERNS = {
     "Yandex(?!Search)": "YANDEX_NOT_SEARCH_INDEX",
 }
+PINNED_RAW_SHA256 = {
+    "1a667c348758a38aa7ab82d596bdc11e2da63002": (
+        "b201b8e80b5b650c195ebf4ac1b72248072e2ec92be876b5bf9f72cf5f4d9f80"
+    ),
+}
+CANONICAL_HEADER_RE = re.compile(r"HTTP_[A-Z0-9_]+")
 
 
 def rust_string_literal(value: str) -> str:
@@ -88,6 +94,12 @@ def render_rust(
         if PCRE_UNSUPPORTED_RE.search(pattern):
             raise SystemExit(
                 f"unexpected PCRE-only pattern at Exclusions[{idx}]: {pattern!r}"
+            )
+
+    for idx, header in enumerate(headers):
+        if not CANONICAL_HEADER_RE.fullmatch(header):
+            raise SystemExit(
+                f"invalid canonical header at Headers[{idx}]: {header!r} (expected HTTP_[A-Z0-9_]+)"
             )
 
     if "YANDEX_NOT_SEARCH_INDEX" not in special_indices:
@@ -199,6 +211,13 @@ def main() -> int:
         hasher.update(b"\0")
 
     package, version, commit, license_id = load_upstream_meta(repo_root)
+    actual_sha256 = hasher.hexdigest()
+    expected_sha256 = PINNED_RAW_SHA256.get(commit)
+    if expected_sha256 is not None and actual_sha256 != expected_sha256:
+        raise SystemExit(
+            f"raw data SHA-256 mismatch for {package} commit {commit}: "
+            f"got {actual_sha256}, expected {expected_sha256}"
+        )
     crawlers = load_json_list(crawlers_path)
     exclusions = load_json_list(exclusions_path)
     headers = load_json_list(headers_path)
@@ -211,7 +230,7 @@ def main() -> int:
         crawlers=crawlers,
         exclusions=exclusions,
         headers=headers,
-        source_sha256=hasher.hexdigest(),
+        source_sha256=actual_sha256,
     )
 
     if args.check:

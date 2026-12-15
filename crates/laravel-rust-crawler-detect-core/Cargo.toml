@@ -16,6 +16,7 @@ authors.workspace = true
 
 [dependencies]
 regex.workspace = true
+regex-syntax = "0.8"
 thiserror.workspace = true
 
 [dev-dependencies]

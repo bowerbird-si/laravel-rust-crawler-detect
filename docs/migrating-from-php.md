@@ -33,7 +33,7 @@ Side-by-side equivalents and deliberate differences when moving from `jaybizzle/
 
 ## Before and after
 
-PHP:
+### PHP
 
 ```php
 use Crawler;
@@ -49,7 +49,7 @@ public function index(Request $request)
 }
 ```
 
-Rust:
+### Rust
 
 ```rust
 use laravel::http::Request;
@@ -70,12 +70,13 @@ pub async fn index(request: Request, custom_ua: &str) -> String {
 
 ## Deliberate differences from PHP
 
-These rows are recorded as `diverged` in [`parity.toml`](../parity.toml):
+The parity matrix records six differences. [Parity matrix](../parity.toml)
 
-1. **No `$_SERVER` superglobal fallback (`crawler_detect.headers.superglobal_fallback`):** PHP reads `$_SERVER` when `setHttpHeaders(null)` or an empty array is passed. Rust has no global request superglobal, so empty headers leave the detector with no headers. Pass request headers explicitly via `try_with_headers`, `detect_headers`, or `DetectCrawler`.
-2. **Linear-time regex syntax (`crawler_detect.compile_regex`):** Rust's `regex` crate does not support PCRE lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) or backreferences. The built-in `Yandex(?!Search)` entry is implemented with an exact linear-time scan that preserves upstream precedence, so built-in detection matches PHP across all 172,585 upstream test user agents. For custom pattern lists, `compile_regex` omits PHP's `(?<![a-z0-9\-_])` backtracking guard and returns `CrawlerDetectError::InvalidPattern` on unsupported PCRE syntax.
-3. **Explicit resource bounds (`crawler_detect.input_bounds`):** PHP relies on `pcre.backtrack_limit` and has no user-agent length cap. Rust enforces `Limits` (`16,384` bytes input cap, `256` max headers, `2 MiB` compiled regex size by default). Fallible methods return typed errors; infallible `is_crawler` returns `false` and clears `matches`.
+1. **Header fallback (`crawler_detect.headers.superglobal_fallback`).** PHP reads `$_SERVER` when `setHttpHeaders(null)` or an empty array is passed. Pass request headers explicitly in Rust via `try_with_headers`, `detect_headers`, or `DetectCrawler`.
+2. **Pattern syntax (`crawler_detect.compile_regex`).** `compile_regex` omits PHP's PCRE backtracking guard. Use Rust byte-regex syntax for custom patterns. Lookaround and backreferences return `InvalidPattern`. A dedicated byte scan preserves the built-in `Yandex(?!Search)` rule's precedence.
+3. **Resource limits (`crawler_detect.input_bounds`).** PHP relies on `pcre.backtrack_limit`. Rust bounds input bytes, header count, custom pattern count, and regex size. Fallible methods return typed errors. Infallible `is_crawler` returns `false` and clears matches on error. [Configuration](configuration.md)
+4. **Provider registration (`laravel.service_provider`).** PHP uses Composer auto-discovery and the string alias `LaravelCrawlerDetect`. In Rust, register `providers.add(CrawlerDetectServiceProvider::new())`. The typed singleton is built from `CrawlerDetectConfig` and starts without request state.
+5. **Facade state (`laravel.facade`).** PHP's facade forwards calls such as `setUserAgent`, `setHttpHeaders`, `getUserAgent` and `getMatches` to its mutable singleton. In Rust, use `Crawler::detect(ua)` to read a result directly and `Crawler::resolve(&app)` to access the configured singleton.
+6. **Request ownership (`laravel.request_helpers`).** PHP's `$request->crawler()` caches a mutable detector in request attributes. Rust's `request.crawler()` returns a fresh owned detector. Middleware caches immutable `Detection` results in request extensions, and `request.is_crawler_agent(ua)` leaves the request match state intact.
 
-## Request ownership note
-
-In PHP, `$request->crawler()` caches a mutable `CrawlerDetect` instance inside the Symfony request attributes bag. In Rust, `request.crawler()` returns a fresh owned `CrawlerDetect` so callers cannot mutate shared state, while `DetectCrawler` and `BlockCrawlers` cache the immutable `Detection` result in request extensions.
+The Rust adapter adds `DetectCrawler` and `BlockCrawlers` for attaching classifications and enforcing a blocking policy. [Middleware guide](middleware.md)

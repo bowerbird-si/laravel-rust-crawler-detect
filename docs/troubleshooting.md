@@ -11,7 +11,7 @@ Diagnose common configuration errors, header normalization surprises, oversized-
 ## Application fails to boot with `ConfigError::InvalidLimit`
 
 - **Symptom:** `CrawlerDetectServiceProvider::boot` aborts with HTTP `500` and `CRAWLER_DETECT_* must be a positive integer`.
-- **Cause:** One of `CRAWLER_DETECT_MAX_INPUT_BYTES`, `CRAWLER_DETECT_MAX_HEADERS`, `CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES`, or `CRAWLER_DETECT_MAX_DFA_SIZE_BYTES` was set to `0`, a negative number, or a non-numeric string.
+- **Cause:** One of `CRAWLER_DETECT_MAX_INPUT_BYTES`, `CRAWLER_DETECT_MAX_HEADERS`, `CRAWLER_DETECT_MAX_PATTERNS`, `CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES`, or `CRAWLER_DETECT_MAX_DFA_SIZE_BYTES` was set to `0`, a negative number, or a non-numeric string.
 - **Fix:** Set a positive integer value or unset the environment variable to use the default.
 
 ## Custom pattern fails with `CrawlerDetectError::InvalidPattern`

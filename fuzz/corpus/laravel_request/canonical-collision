@@ -1,0 +1,4 @@
+http_user_agent:Googlebot
+User-Agent:Browser
+From:robot
+http_from:bingbot

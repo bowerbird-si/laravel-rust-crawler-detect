@@ -1,6 +1,8 @@
 //! Focused checks for crawler matching, state and limits.
 
-use laravel_rust_crawler_detect_core::{CrawlerDetect, CrawlerDetectError, Detection, Limits, compile_regex};
+use laravel_rust_crawler_detect_core::{
+    CrawlerDetect, CrawlerDetectError, Detection, Limits, RAW_CRAWLERS, RAW_EXCLUSIONS, compile_regex,
+};
 
 #[test]
 fn detector_is_send_and_sync() {
@@ -59,8 +61,9 @@ fn custom_patterns_and_exclusions_work() -> Result<(), CrawlerDetectError> {
     assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
     assert!(detector.try_is_crawler(None)?);
     assert_eq!(detector.get_matches(), Some("Indexer"));
-    assert_eq!(detector.detect("agent-🐈é")?.matches(), Some("agent-🐈é"));
-    assert!(!detector.detect("agent-🦀\n.")?.is_crawler());
+    assert_eq!(detector.detect("agent-🐈é")?.matches(), Some("agent-�"));
+    assert!(detector.detect("agent-🦀\n.")?.is_crawler());
+    assert!(!detector.detect("agent-a\n.")?.is_crawler());
     assert!(!detector.detect("Googlebot Yandex")?.is_crawler());
     assert!(!detector.detect("٣١")?.is_crawler());
     assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
@@ -160,7 +163,7 @@ fn amazon_cloudfront_is_not_a_crawler() -> Result<(), CrawlerDetectError> {
 }
 
 #[test]
-fn builtin_ascii_folding_scalar_dots_and_php_trim() -> Result<(), CrawlerDetectError> {
+fn builtin_ascii_folding_byte_dots_and_php_trim() -> Result<(), CrawlerDetectError> {
     let detector = CrawlerDetect::new();
     assert_eq!(detector.detect("slacKbot/1.0")?.matches(), Some("bot"));
     assert!(!detector.detect("Go ١.٢ package http")?.is_crawler());
@@ -170,5 +173,75 @@ fn builtin_ascii_folding_scalar_dots_and_php_trim() -> Result<(), CrawlerDetectE
         Some("b0t")
     );
     assert!(!detector.detect("\x0cb0t\x0c")?.is_crawler());
+    Ok(())
+}
+
+#[test]
+fn upstream_fixture_constants_match_expected_counts_and_invariants() {
+    assert_eq!(RAW_CRAWLERS.len(), 1_489);
+    assert_eq!(RAW_EXCLUSIONS.len(), 53);
+    assert_eq!(RAW_CRAWLERS.first(), Some(&" YLT"));
+    assert_eq!(RAW_CRAWLERS.get(1_459), Some(&"Yandex(?!Search)"));
+    assert!(
+        RAW_CRAWLERS
+            .last()
+            .is_some_and(|pattern| pattern.starts_with(r"[a-z0-9\-_]*(bot|"))
+    );
+    assert_eq!(RAW_EXCLUSIONS.first(), Some(&r"Safari\/[\d\.]*"));
+    assert_eq!(RAW_EXCLUSIONS.last(), Some(&"YandexModule2"));
+    assert!(
+        RAW_CRAWLERS
+            .iter()
+            .chain(RAW_EXCLUSIONS)
+            .all(|pattern| !pattern.is_empty())
+    );
+}
+
+#[test]
+fn custom_patterns_have_count_and_source_budgets() {
+    assert!(matches!(
+        compile_regex(&vec!["("; Limits::default().max_patterns() + 1]),
+        Err(CrawlerDetectError::TooManyPatterns {
+            count: 2049,
+            max: 2048
+        })
+    ));
+    let limits = Limits::default().with_max_patterns(1);
+    let expected = CrawlerDetectError::TooManyPatterns { count: 2, max: 1 };
+    for result in [
+        CrawlerDetect::builder()
+            .limits(limits)
+            .crawlers(["(", "b"])
+            .build(),
+        CrawlerDetect::builder()
+            .limits(limits)
+            .crawlers(["a"])
+            .exclusions(["(", "b"])
+            .build(),
+    ] {
+        assert!(matches!(result, Err(error) if error == expected));
+    }
+
+    let limits = Limits::default().with_max_regex_size_bytes(64);
+    let long = "x".repeat(33);
+    assert!(matches!(
+        CrawlerDetect::builder().limits(limits).crawlers([&long, &long]).build(),
+        Err(CrawlerDetectError::RegexLimitExceeded { message }) if message.contains("pattern source")
+    ));
+}
+
+#[test]
+fn custom_alternatives_are_isolated() -> Result<(), CrawlerDetectError> {
+    assert!(
+        matches!(compile_regex(&["a)", "(b"]), Err(CrawlerDetectError::InvalidPattern { pattern, .. }) if pattern == "a)")
+    );
+    assert!(
+        matches!(CrawlerDetect::builder().exclusions(["a)", "(b"]).build(), Err(CrawlerDetectError::InvalidPattern { pattern, .. }) if pattern == "a)")
+    );
+    let detector = CrawlerDetect::builder()
+        .crawlers(["(?-i)Exact", "fallback"])
+        .build()?;
+    assert!(!detector.detect("exact")?.is_crawler());
+    assert_eq!(detector.detect("FALLBACK")?.matches(), Some("FALLBACK"));
     Ok(())
 }

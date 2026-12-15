@@ -901,6 +901,19 @@
                 "matches": "Googlebot",
                 "user_agent": null
             }
+        },
+        {
+            "id": "detect-exclusion-x86-utf8-dot",
+            "in": {
+                "id": "detect-exclusion-x86-utf8-dot",
+                "fn": "detect",
+                "user_agent": "x86_éGooglebot"
+            },
+            "out": {
+                "is_crawler": true,
+                "matches": "Googlebot",
+                "user_agent": null
+            }
         }
     ]
 }

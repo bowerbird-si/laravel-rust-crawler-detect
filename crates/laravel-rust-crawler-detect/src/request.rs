@@ -17,8 +17,9 @@ fn request_headers<'a>(
     let max = limits.max_input_bytes();
     let mut len = 0usize;
     let mut extracted = Vec::new();
-    for name in headers.keys() {
-        let name = name.as_str();
+    let mut names: Vec<_> = headers.keys().map(|name| name.as_str()).collect();
+    names.sort_unstable_by_key(|name| (!name.starts_with("http_"), *name));
+    for name in names {
         // HeaderMap lowercases names. Strip a SAPI prefix before normalizing hyphens, as in core.
         let suffix = name.strip_prefix("http_").unwrap_or(name);
         let accepted = detector.get_ua_http_headers().iter().any(|allowed| {
@@ -165,7 +166,7 @@ pub trait CrawlerRequestExt: sealed::Sealed {
     fn is_crawler(&self) -> bool;
 
     /// Evaluates an explicit user agent without changing request state, like PHP's
-    /// `Request::isCrawler($userAgent)`. An empty override selects the request's classification.
+    /// `Request::isCrawler($userAgent)`. An empty override or `"0"` selects the request's classification.
     ///
     /// ```
     /// # use laravel::http::Request;
@@ -212,7 +213,7 @@ impl CrawlerRequestExt for Request {
     }
 
     fn is_crawler_agent(&self, user_agent: &str) -> bool {
-        if user_agent.is_empty() {
+        if user_agent.is_empty() || user_agent == "0" {
             return self.is_crawler();
         }
         is_crawler_agent(user_agent)

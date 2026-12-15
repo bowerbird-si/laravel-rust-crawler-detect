@@ -5,6 +5,7 @@ use crate::{CrawlerDetect, CrawlerDetectError, Limits};
 
 const MAX_INPUT_BYTES: &str = "CRAWLER_DETECT_MAX_INPUT_BYTES";
 const MAX_HEADERS: &str = "CRAWLER_DETECT_MAX_HEADERS";
+const MAX_PATTERNS: &str = "CRAWLER_DETECT_MAX_PATTERNS";
 const MAX_REGEX_SIZE_BYTES: &str = "CRAWLER_DETECT_MAX_REGEX_SIZE_BYTES";
 const MAX_DFA_SIZE_BYTES: &str = "CRAWLER_DETECT_MAX_DFA_SIZE_BYTES";
 
@@ -48,6 +49,7 @@ fn read_limits(env: &Env) -> Option<Limits> {
         defaults
             .with_max_input_bytes(read_limit(env, MAX_INPUT_BYTES, defaults.max_input_bytes()))
             .with_max_headers(read_limit(env, MAX_HEADERS, defaults.max_headers()))
+            .with_max_patterns(read_limit(env, MAX_PATTERNS, defaults.max_patterns()))
             .with_max_regex_size_bytes(read_limit(
                 env,
                 MAX_REGEX_SIZE_BYTES,
@@ -60,6 +62,7 @@ fn read_limits(env: &Env) -> Option<Limits> {
 fn read_limit(env: &Env, key: &str, default: usize) -> usize {
     // Keep an invalid setting distinguishable from an absent one so validate can report it.
     env.get::<String>(key)
+        .filter(|value| !value.is_empty())
         .map_or(default, |value| value.parse().unwrap_or(0))
 }
 
@@ -91,6 +94,7 @@ impl CrawlerDetectConfig {
         for (key, value) in [
             (MAX_INPUT_BYTES, self.limits.max_input_bytes()),
             (MAX_HEADERS, self.limits.max_headers()),
+            (MAX_PATTERNS, self.limits.max_patterns()),
             (MAX_REGEX_SIZE_BYTES, self.limits.max_regex_size_bytes()),
             (MAX_DFA_SIZE_BYTES, self.limits.max_dfa_size_bytes()),
         ] {
