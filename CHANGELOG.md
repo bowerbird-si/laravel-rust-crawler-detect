@@ -30,6 +30,6 @@ Requires `laravel-rust` 0.3 and Rust 1.99+. Follows `jaybizzle/crawler-detect` v
     `is_crawler_agent`, `crawler_detection`, `detect_request`) with deterministic HTTP-over-SAPI
     header collision precedence.
   - `DetectCrawler` and `BlockCrawlers` middleware with fail-closed `InvalidInputPolicy`
-    (HTTP 431 default) and cache-identity verification.
+    (HTTP 431 default) and independent request-header evaluation in `BlockCrawlers`.
 - PHP 8.5.12 parity oracle (`conformance/`, 103 fixture cases), four libFuzzer targets (`fuzz/`),
   threat model (`design/threat-model.md`), and user documentation (`docs/`).

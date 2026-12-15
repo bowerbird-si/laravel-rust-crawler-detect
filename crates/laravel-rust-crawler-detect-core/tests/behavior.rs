@@ -243,5 +243,51 @@ fn custom_alternatives_are_isolated() -> Result<(), CrawlerDetectError> {
         .build()?;
     assert!(!detector.detect("exact")?.is_crawler());
     assert_eq!(detector.detect("FALLBACK")?.matches(), Some("FALLBACK"));
+
+    let compiled = compile_regex(&["(?-i)Exact", "fallback"])?;
+    assert_eq!(compiled, "(?:(?:(?-i)Exact)|(?:fallback))");
+    let re = regex::bytes::RegexBuilder::new(&compiled)
+        .case_insensitive(true)
+        .unicode(false)
+        .build()
+        .expect("compiled regex should build");
+    assert!(!re.is_match(b"exact"));
+    assert!(re.is_match(b"FALLBACK"));
     Ok(())
+}
+
+#[test]
+fn builder_stops_consuming_pattern_iterators_at_limit() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let count_consumed = AtomicUsize::new(0);
+    let limits = Limits::default().with_max_patterns(2);
+    let count_result = CrawlerDetect::builder()
+        .limits(limits)
+        .crawlers((0..100).map(|i| {
+            count_consumed.fetch_add(1, Ordering::Relaxed);
+            format!("bot{i}")
+        }))
+        .build();
+    assert_eq!(
+        count_result.err(),
+        Some(CrawlerDetectError::TooManyPatterns { count: 3, max: 2 })
+    );
+    assert_eq!(count_consumed.load(Ordering::Relaxed), 3);
+
+    let bytes_consumed = AtomicUsize::new(0);
+    // Outer "(?:)" (4) + "(?:xxxx)" (8) = 12; second adds "|(?:xxxx)" (+9 = 21 > 16).
+    let byte_limits = Limits::default().with_max_regex_size_bytes(16);
+    let byte_result = CrawlerDetect::builder()
+        .limits(byte_limits)
+        .exclusions((0..100).map(|_| {
+            bytes_consumed.fetch_add(1, Ordering::Relaxed);
+            "xxxx"
+        }))
+        .build();
+    assert!(matches!(
+        byte_result,
+        Err(CrawlerDetectError::RegexLimitExceeded { .. })
+    ));
+    assert_eq!(bytes_consumed.load(Ordering::Relaxed), 2);
 }

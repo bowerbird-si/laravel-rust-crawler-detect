@@ -40,11 +40,11 @@ aliases first so canonical HTTP names take precedence if both are present.
 ## State isolation and middleware composition
 
 The detector shares compiled regexes through `LazyLock` and `Arc`. Request helpers return
-owned detectors or immutable results. Middleware stores a `Detection` in the request
-extensions together with detector identity and whether evaluation fell back to `Allow`.
-`BlockCrawlers` only reuses a successful result from the same detector instance. It evaluates
-the headers with its own detector and input policy after an `Allow` fallback or a result
-from another detector. Both middleware types reject invalid input with HTTP 431 by default.
+owned detectors or immutable results. `DetectCrawler` stores an immutable `Detection` in the
+request extensions for downstream handlers. `BlockCrawlers` always evaluates the current request
+headers with its own detector and input policy and updates the `Detection` extension, so
+intervening header mutations, replaced extensions, an earlier `Allow` fallback, or a looser
+detector cannot bypass blocking. Both middleware types reject invalid input with HTTP 431 by default.
 
 ## Malformed input
 

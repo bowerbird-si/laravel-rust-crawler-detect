@@ -213,7 +213,12 @@ def main() -> int:
     package, version, commit, license_id = load_upstream_meta(repo_root)
     actual_sha256 = hasher.hexdigest()
     expected_sha256 = PINNED_RAW_SHA256.get(commit)
-    if expected_sha256 is not None and actual_sha256 != expected_sha256:
+    if expected_sha256 is None:
+        raise SystemExit(
+            f"unpinned upstream commit {commit} for {package}: "
+            "record its verified raw data SHA-256 in PINNED_RAW_SHA256"
+        )
+    if actual_sha256 != expected_sha256:
         raise SystemExit(
             f"raw data SHA-256 mismatch for {package} commit {commit}: "
             f"got {actual_sha256}, expected {expected_sha256}"

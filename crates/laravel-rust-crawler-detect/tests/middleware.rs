@@ -343,3 +343,48 @@ async fn request_headers_handle_multi_value_and_non_utf8_safely() {
         .await
         .assert_status(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE);
 }
+
+#[derive(Clone)]
+struct ReplaceUserAgent(String);
+
+impl Middleware for ReplaceUserAgent {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        let mut request = request.into_http();
+        let value =
+            HeaderValue::from_str(&self.0).map_err(|error| laravel::abort_with(500, error.to_string()))?;
+        request.headers_mut().insert(USER_AGENT, value);
+        Ok(next.run(Request::from_http(request)).await)
+    }
+}
+
+#[tokio::test]
+async fn block_crawlers_reevaluates_after_intervening_middleware_mutates_headers() {
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_routing(|routing, _| {
+            routing.routes(|router| {
+                router
+                    .get("/to-bot", || async { "ok" })
+                    .middleware(DetectCrawler::new())
+                    .middleware(ReplaceUserAgent("Googlebot/2.1".to_owned()))
+                    .middleware(BlockCrawlers::new());
+
+                router
+                    .get("/to-oversized", || async { "ok" })
+                    .middleware(DetectCrawler::new())
+                    .middleware(ReplaceUserAgent("a".repeat(20_000)))
+                    .middleware(BlockCrawlers::new());
+            });
+        })
+        .create();
+
+    app.get("/to-bot")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_status(StatusCode::FORBIDDEN);
+
+    app.get("/to-oversized")
+        .header("user-agent", BROWSER)
+        .await
+        .assert_status(StatusCode::REQUEST_HEADER_FIELDS_TOO_LARGE);
+}

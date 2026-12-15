@@ -208,9 +208,10 @@ id = "crawler_detect.compile_regex"
 upstream = "CrawlerDetect::compileRegex(array $patterns)"
 status = "diverged"
 core = false
-reason = "Rust's linear-time regex crate does not support PCRE lookaround or backreferences; compile_regex omits PHP's (?<![a-z0-9\\-_]) backtracking guard and rejects unsupported PCRE syntax with CrawlerDetectError::InvalidPattern."
+reason = "Rust's regex crate does not support PCRE lookaround or backreferences; compile_regex omits PHP's (?<![a-z0-9\\-_]) backtracking guard, wraps each alternative in a non-capturing group for flag isolation, and rejects unsupported PCRE syntax with CrawlerDetectError::InvalidPattern."
 tests = [
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::compile_regex_rejects_lookaround",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::custom_alternatives_are_isolated",
   "crates/laravel-rust-crawler-detect-core/tests/conformance.rs::state_fixtures_match_php",
   "conformance/cases/state.json#state-compile-regex-basic",
   "conformance/cases/state.json#state-compile-regex-open-prefix",
@@ -226,6 +227,7 @@ tests = [
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::input_and_header_limits_enforced",
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::compiled_regex_limit_is_enforced",
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::custom_patterns_have_count_and_source_budgets",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builder_stops_consuming_pattern_iterators_at_limit",
 ]
 
 [[ability]]

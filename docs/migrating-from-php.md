@@ -10,7 +10,7 @@ Side-by-side equivalents and deliberate differences when moving from `jaybizzle/
 | `new CrawlerDetect($headers)` | `CrawlerDetect::try_with_headers(headers)` or `CrawlerDetect::with_headers(headers)` |
 | `new CrawlerDetect(null, $ua)` | `CrawlerDetect::with_user_agent(ua)` |
 | `$cd->isCrawler()` | `detector.is_crawler(None)` or `detector.try_is_crawler(None)` |
-| `$cd->isCrawler($ua)` | `detector.is_crawler(Some(ua))` or `detector.detect(ua)` |
+| `$cd->isCrawler($ua)` | `detector.is_crawler(Some(ua))` (preserves PHP's `""`/`"0"` fallback to stored agent) or `detector.detect(ua)` (evaluates `ua` directly) |
 | `$cd->getMatches()` | `detector.get_matches()` or `detection.matches()` |
 | `$cd->setHttpHeaders($headers)` | `detector.try_set_http_headers(headers)` or `detector.set_http_headers(headers)` |
 | `$cd->getUaHttpHeaders()` | `detector.get_ua_http_headers()` or `default_ua_http_headers()` |

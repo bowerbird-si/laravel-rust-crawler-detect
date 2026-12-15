@@ -28,7 +28,7 @@ pub use limits::{
 pub use matcher::compile_regex;
 
 use headers::{DEFAULT_HEADERS, Headers, canonical_name, collect_headers, combine_headers};
-use matcher::{BUILTIN, CompiledMatcher};
+use matcher::{BUILTIN, CompiledMatcher, isolated_union_len};
 
 /// Returns the upstream header list used by PHP's `CrawlerDetect::getUaHttpHeaders`.
 ///
@@ -341,15 +341,46 @@ fn configured_matcher(
 #[derive(Debug, Clone, Default)]
 pub struct CrawlerDetectBuilder {
     limits: Limits,
-    crawlers: Option<Vec<String>>,
-    exclusions: Option<Vec<String>>,
+    crawlers: Option<Result<Vec<String>, CrawlerDetectError>>,
+    exclusions: Option<Result<Vec<String>, CrawlerDetectError>>,
     ua_http_headers: Option<Vec<Cow<'static, str>>>,
     headers: Vec<(String, HeaderValues)>,
     user_agent: Option<String>,
 }
 
+fn collect_patterns(
+    patterns: impl IntoIterator<Item = impl Into<String>>,
+    limits: Limits,
+) -> Result<Vec<String>, CrawlerDetectError> {
+    let max_patterns = limits.max_patterns();
+    let max_bytes = limits.max_regex_size_bytes();
+    let mut collected = Vec::new();
+    let mut union_bytes = 4usize;
+    for pattern in patterns {
+        let count = collected.len() + 1;
+        if count > max_patterns {
+            return Err(CrawlerDetectError::TooManyPatterns {
+                count,
+                max: max_patterns,
+            });
+        }
+        let pattern = pattern.into();
+        union_bytes = isolated_union_len(union_bytes, pattern.len(), !collected.is_empty());
+        if union_bytes > max_bytes {
+            return Err(CrawlerDetectError::RegexLimitExceeded {
+                message: format!("pattern source exceeds {max_bytes} bytes"),
+            });
+        }
+        collected.push(pattern);
+    }
+    Ok(collected)
+}
+
 impl CrawlerDetectBuilder {
     /// Sets the limits applied to regex compilation and input.
+    ///
+    /// Call this before [`Self::crawlers`] or [`Self::exclusions`] so pattern ingestion
+    /// enforces the custom bounds immediately.
     pub fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
         self
@@ -357,21 +388,23 @@ impl CrawlerDetectBuilder {
 
     /// Replaces the patterns from PHP's crawler fixture using trusted startup configuration.
     ///
-    /// [`Self::build`] enforces the pattern count and source byte budgets.
+    /// Stops consuming the iterator as soon as the configured pattern count or source
+    /// byte budget is exceeded and reports that error from [`Self::build`].
     ///
     /// Patterns use Rust regex syntax with ASCII case folding and shorthand
     /// character classes by default. A scoped `(?u:...)` enables Unicode mode.
     pub fn crawlers(mut self, patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.crawlers = Some(patterns.into_iter().map(Into::into).collect());
+        self.crawlers = Some(collect_patterns(patterns, self.limits));
         self
     }
 
     /// Replaces PHP's exclusions with patterns from trusted startup configuration.
     ///
-    /// Uses the crawler pattern syntax. [`Self::build`] enforces the pattern count
-    /// and source byte budgets.
+    /// Uses the crawler pattern syntax. Stops consuming the iterator as soon as the
+    /// configured pattern count or source byte budget is exceeded and reports that error
+    /// from [`Self::build`].
     pub fn exclusions(mut self, patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        self.exclusions = Some(patterns.into_iter().map(Into::into).collect());
+        self.exclusions = Some(collect_patterns(patterns, self.limits));
         self
     }
 
@@ -411,8 +444,10 @@ impl CrawlerDetectBuilder {
 
     /// Constructs the detector and reports invalid patterns or exceeded limits.
     pub fn build(self) -> Result<CrawlerDetect, CrawlerDetectError> {
-        let matcher = configured_matcher(self.limits, self.crawlers.as_deref(), self.exclusions.as_deref())
-            .transpose()?;
+        let crawlers = self.crawlers.transpose()?;
+        let exclusions = self.exclusions.transpose()?;
+        let matcher =
+            configured_matcher(self.limits, crawlers.as_deref(), exclusions.as_deref()).transpose()?;
         let mut detector = CrawlerDetect {
             limits: self.limits,
             matcher: matcher.map(Ok),

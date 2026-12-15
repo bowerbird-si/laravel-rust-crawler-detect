@@ -18,7 +18,7 @@ Use `CrawlerDetect::builder()` for trusted startup configuration. Pass untrusted
 
 ## Middleware input policy
 
-`DetectCrawler` and `BlockCrawlers` return HTTP 431 for oversized or flooded headers by default. `BlockCrawlers` trusts a cached result only when the same detector evaluated the request successfully. An earlier `Allow` fallback or a result from a detector with different limits triggers evaluation with the blocking middleware's configuration. [Middleware guide](middleware.md)
+`DetectCrawler` and `BlockCrawlers` return HTTP 431 for oversized or flooded headers by default. `BlockCrawlers` always evaluates the current request headers with its own detector and input policy rather than trusting an earlier extension, so intervening header mutations, replaced extensions, an upstream `Allow` fallback, or a looser detector cannot bypass blocking. [Middleware guide](middleware.md)
 
 ## Fuzzing
 

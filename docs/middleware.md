@@ -61,7 +61,7 @@ pub fn routes(router: &mut Router) {
 }
 ```
 
-`BlockCrawlers` reuses a successful middleware result from the same detector instance. The two default middleware constructors share a detector. To share a custom detector, pass clones of the same `Arc<CrawlerDetect>` to both. A different detector or an `Allow` fallback causes `BlockCrawlers` to evaluate the request with its own limits and input policy.
+`BlockCrawlers` always evaluates the current request headers with its own detector and input policy and updates the request's `Detection` extension, so intervening header mutations, replaced extensions, or an upstream `DetectCrawler` with `Allow` or looser limits cannot bypass blocking.
 
 ## Handling oversized or flooded headers
 

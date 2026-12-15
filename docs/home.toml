@@ -4,7 +4,7 @@ install = "cargo add laravel-rust-crawler-detect@0.1"
 
 [[feature]]
 title = "Byte-based regex matching"
-text = "Runs all built-in crawler and exclusion rules on Rust's finite-automaton regex engine plus a linear scan for Yandex(?!Search), with zero backtracking."
+text = "Runs all built-in crawler and exclusion rules on Rust's regex crate plus a linear ASCII scan for Yandex(?!Search), bounded by input length."
 
 [[feature]]
 title = "11 canonical HTTP headers"

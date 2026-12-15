@@ -16,19 +16,23 @@ pub(crate) static BUILTIN: LazyLock<Arc<CompiledMatcher>> = LazyLock::new(|| {
 
 /// Validates and joins regex alternatives, like PHP's `CrawlerDetect::compileRegex`.
 ///
-/// Each pattern must use Rust regex syntax. The returned string preserves the given
-/// order and omits the PHP backtracking engine's token-prefix assertion.
+/// Each pattern must use Rust regex syntax and is wrapped in its own non-capturing
+/// group so inline flags cannot bleed into later alternatives. The returned string is
+/// the exact expression validated by the engine and omits PHP's backtracking guard.
 ///
 /// ```
 /// use laravel_rust_crawler_detect_core::compile_regex;
 ///
-/// assert_eq!(compile_regex(&["Googlebot", "bingbot"])?, "(?:Googlebot|bingbot)");
+/// assert_eq!(
+///     compile_regex(&["Googlebot", "bingbot"])?,
+///     "(?:(?:Googlebot)|(?:bingbot))",
+/// );
 /// # Ok::<(), laravel_rust_crawler_detect_core::CrawlerDetectError>(())
 /// ```
 pub fn compile_regex(patterns: &[&str]) -> Result<String, CrawlerDetectError> {
     let limits = Limits::default();
-    compile_custom(patterns, limits)?;
-    Ok(format!("(?:{})", patterns.join("|")))
+    let (union, _) = compile_custom(patterns, limits)?;
+    Ok(union)
 }
 
 #[derive(Debug)]
@@ -116,14 +120,23 @@ fn join_patterns(patterns: &[&str], limits: Limits) -> Result<String, CrawlerDet
     Ok(format!("(?:{})", patterns.join("|")))
 }
 
+pub(crate) fn isolated_union_len(current: usize, pattern_len: usize, has_existing: bool) -> usize {
+    let base = if has_existing { current } else { 4 };
+    let wrapper = if has_existing { 5 } else { 4 };
+    base.saturating_add(wrapper).saturating_add(pattern_len)
+}
+
 fn custom_patterns(patterns: &[String], limits: Limits) -> Result<Option<Regex>, CrawlerDetectError> {
     if patterns.is_empty() {
         return Ok(None);
     }
-    compile_custom(patterns, limits).map(Some)
+    compile_custom(patterns, limits).map(|(_, regex)| Some(regex))
 }
 
-fn compile_custom(patterns: &[impl AsRef<str>], limits: Limits) -> Result<Regex, CrawlerDetectError> {
+fn compile_custom(
+    patterns: &[impl AsRef<str>],
+    limits: Limits,
+) -> Result<(String, Regex), CrawlerDetectError> {
     if patterns.len() > limits.max_patterns() {
         return Err(CrawlerDetectError::TooManyPatterns {
             count: patterns.len(),
@@ -132,17 +145,22 @@ fn compile_custom(patterns: &[impl AsRef<str>], limits: Limits) -> Result<Regex,
     }
 
     let max = limits.max_regex_size_bytes();
-    let mut length = 0usize;
-    for pattern in patterns {
-        length = length.saturating_add(pattern.as_ref().len());
+    let mut length = 4usize;
+    for (index, pattern) in patterns.iter().enumerate() {
+        length = isolated_union_len(length, pattern.as_ref().len(), index > 0);
         if length > max {
             return Err(CrawlerDetectError::RegexLimitExceeded {
                 message: format!("pattern source exceeds {max} bytes"),
             });
         }
     }
+    if length > max {
+        return Err(CrawlerDetectError::RegexLimitExceeded {
+            message: format!("pattern source exceeds {max} bytes"),
+        });
+    }
 
-    let mut union = String::new();
+    let mut union = String::with_capacity(length);
     let mut spans = Vec::with_capacity(patterns.len());
     union.push_str("(?:");
     for pattern in patterns {
@@ -171,10 +189,11 @@ fn compile_custom(patterns: &[impl AsRef<str>], limits: Limits) -> Result<Regex,
         Err(error) => return Err(custom_syntax_error(patterns, &union, error.to_string())),
     }
 
-    build_pattern(&union, limits).map_err(|error| match error {
+    let regex = build_pattern(&union, limits).map_err(|error| match error {
         CrawlerDetectError::InvalidPattern { message, .. } => custom_syntax_error(patterns, &union, message),
         other => other,
-    })
+    })?;
+    Ok((union, regex))
 }
 
 fn has_isolated_branches(ast: &Ast, len: usize, spans: &[(usize, usize)]) -> bool {

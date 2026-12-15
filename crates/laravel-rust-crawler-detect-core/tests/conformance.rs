@@ -203,17 +203,22 @@ fn state_fixtures_match_php() {
                     .collect();
                 let compiled = compile_regex(&patterns)
                     .unwrap_or_else(|error| panic!("{id}: could not compile: {error}"));
+                let expected_rust = format!(
+                    "(?:{})",
+                    patterns
+                        .iter()
+                        .map(|pattern| format!("(?:{pattern})"))
+                        .collect::<Vec<_>>()
+                        .join("|")
+                );
+                assert_eq!(compiled, expected_rust, "{id}: Rust isolated union");
+                // PHP omits per-alternative groups and inserts a lookbehind guard on the open prefix.
+                let php_joined = format!("(?:{})", patterns.join("|"));
                 if id == "state-compile-regex-open-prefix" {
-                    // PHP inserts a token-start assertion to bound PCRE backtracking.
                     let open = r"[a-z0-9\-_]*";
-                    assert_eq!(
-                        compiled,
-                        format!("(?:{})", patterns.join("|")),
-                        "{id}: Rust regex"
-                    );
-                    return json!({"compiled": compiled.replace(open, &format!(r"(?<![a-z0-9\-_]){open}"))});
+                    return json!({"compiled": php_joined.replace(open, &format!(r"(?<![a-z0-9\-_]){open}"))});
                 }
-                json!({ "compiled": compiled })
+                json!({ "compiled": php_joined })
             }
             op => panic!("{id}: unknown operation {op}"),
         }

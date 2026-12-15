@@ -2,31 +2,9 @@ use std::sync::{Arc, LazyLock};
 
 use laravel::http::{Middleware, Next, Request, Response, StatusCode};
 
-use crate::{CrawlerDetect, Detection, crawler_detection, request::detect_with};
+use crate::{CrawlerDetect, Detection, request::detect_with};
 
 static DEFAULT_DETECTOR: LazyLock<Arc<CrawlerDetect>> = LazyLock::new(|| Arc::new(CrawlerDetect::new()));
-
-#[derive(Clone, Copy)]
-pub(crate) struct MiddlewareCache {
-    detector_ptr: usize,
-    allow_fallback: bool,
-}
-
-impl MiddlewareCache {
-    fn attach(
-        request: &mut Request,
-        detector: &Arc<CrawlerDetect>,
-        detection: Detection,
-        allow_fallback: bool,
-    ) {
-        let extensions = request.extensions_mut();
-        extensions.insert(detection);
-        extensions.insert(Self {
-            detector_ptr: Arc::as_ptr(detector) as usize,
-            allow_fallback,
-        });
-    }
-}
 
 /// Determines the middleware response when crawler detection fails.
 ///
@@ -55,12 +33,12 @@ impl Default for InvalidInputPolicy {
 }
 
 impl InvalidInputPolicy {
-    fn detect(self, request: &Request, detector: &CrawlerDetect) -> Result<(Detection, bool), StatusCode> {
+    fn detect(self, request: &Request, detector: &CrawlerDetect) -> Result<Detection, StatusCode> {
         match detect_with(request, detector) {
-            Ok(detection) => Ok((detection, false)),
+            Ok(detection) => Ok(detection),
             Err(_) => match self {
                 Self::Reject(status) => Err(status),
-                Self::Allow => Ok((Detection::default(), true)),
+                Self::Allow => Ok(Detection::default()),
             },
         }
     }
@@ -131,8 +109,8 @@ impl DetectCrawler {
 impl Middleware for DetectCrawler {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
         match self.invalid_input.detect(&request, &self.detector) {
-            Ok((detection, allow_fallback)) => {
-                MiddlewareCache::attach(&mut request, &self.detector, detection, allow_fallback);
+            Ok(detection) => {
+                request.extensions_mut().insert(detection);
                 Ok(next.run(request).await)
             }
             Err(status) => Ok(Response::new(status)),
@@ -142,8 +120,9 @@ impl Middleware for DetectCrawler {
 
 /// Rejects requests classified as crawlers and attaches a [`Detection`] to allowed requests.
 ///
-/// Reuses a successful middleware result from the same detector instance. For other
-/// results, it evaluates the request with its own detector and input policy.
+/// Always evaluates the current request headers with its own detector and input policy so
+/// intervening header mutations, replaced extensions, or looser upstream middleware cannot
+/// bypass enforcement.
 ///
 /// ```
 /// use laravel::routing::Router;
@@ -236,24 +215,12 @@ impl BlockCrawlers {
 
 impl Middleware for BlockCrawlers {
     async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
-        let cached = request
-            .extension::<MiddlewareCache>()
-            .filter(|cache| {
-                cache.detector_ptr == Arc::as_ptr(&self.detector) as usize && !cache.allow_fallback
-            })
-            .and_then(|_| crawler_detection(&request));
-        let is_crawler = if let Some(detection) = cached {
-            detection.is_crawler()
-        } else {
-            match self.invalid_input.detect(&request, &self.detector) {
-                Ok((detection, allow_fallback)) => {
-                    let is_crawler = detection.is_crawler();
-                    MiddlewareCache::attach(&mut request, &self.detector, detection, allow_fallback);
-                    is_crawler
-                }
-                Err(status) => return Ok(Response::new(status)),
-            }
+        let detection = match self.invalid_input.detect(&request, &self.detector) {
+            Ok(detection) => detection,
+            Err(status) => return Ok(Response::new(status)),
         };
+        let is_crawler = detection.is_crawler();
+        request.extensions_mut().insert(detection);
         if is_crawler {
             return Ok(match &self.body {
                 Some(body) => Response::new((self.status, body.clone())),
