@@ -1,13 +1,16 @@
 {
     "name": "bowerbird-si/laravel-rust-crawler-detect-conformance",
-    "description": "The PHP oracle for laravel-rust-crawler-detect's conformance fixtures.",
+    "description": "Pinned PHP oracle for laravel-rust-crawler-detect conformance fixtures.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "jaybizzle/crawler-detect": "v1.4.3"
+        "jaybizzle/crawler-detect": "1.4.3",
+        "jaybizzle/laravel-crawler-detect": "2.1.0",
+        "laravel/framework": "^13.0"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {}
     }
 }

@@ -1,0 +1,351 @@
+{
+  "cases": [
+    {
+      "id": "detect-googlebot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    },
+    {
+      "id": "detect-bingbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+    },
+    {
+      "id": "detect-duckduckbot",
+      "fn": "detect",
+      "user_agent": "DuckDuckBot/1.0; (+http://duckduckgo.com/duckduckbot.html)"
+    },
+    {
+      "id": "detect-baiduspider",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; Baiduspider/2.0; +http://www.baidu.com/search/spider.html)"
+    },
+    {
+      "id": "detect-applebot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/13.1.1 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)"
+    },
+    {
+      "id": "detect-slackbot",
+      "fn": "detect",
+      "user_agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)"
+    },
+    {
+      "id": "detect-facebookexternalhit",
+      "fn": "detect",
+      "user_agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)"
+    },
+    {
+      "id": "detect-twitterbot",
+      "fn": "detect",
+      "user_agent": "Twitterbot/1.0"
+    },
+    {
+      "id": "detect-linkedinbot",
+      "fn": "detect",
+      "user_agent": "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)"
+    },
+    {
+      "id": "detect-ahrefsbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)"
+    },
+    {
+      "id": "detect-semrushbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)"
+    },
+    {
+      "id": "detect-gptbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)"
+    },
+    {
+      "id": "detect-claudebot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +https://example.test/claudebot)"
+    },
+    {
+      "id": "detect-perplexitybot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+    },
+    {
+      "id": "detect-curl",
+      "fn": "detect",
+      "user_agent": "curl/8.5.0"
+    },
+    {
+      "id": "detect-wget",
+      "fn": "detect",
+      "user_agent": "Wget/1.21.4"
+    },
+    {
+      "id": "detect-python-requests",
+      "fn": "detect",
+      "user_agent": "python-requests/2.31.0"
+    },
+    {
+      "id": "detect-go-http-client",
+      "fn": "detect",
+      "user_agent": "Go-http-client/2.0"
+    },
+    {
+      "id": "detect-headless-chrome",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/129.0.0.0 Safari/537.36"
+    },
+    {
+      "id": "detect-phantomjs",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Unknown; Linux x86_64) AppleWebKit/538.1 (KHTML, like Gecko) PhantomJS/2.1.1 Safari/538.1"
+    },
+    {
+      "id": "detect-yahoo-ad-monitoring",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 7_1 like Mac OS X) AppleWebKit (KHTML, like Gecko) Mobile (compatible; Yahoo Ad monitoring; https://help.yahoo.com/kb/yahoo-ad-monitoring-SLN24857.html)"
+    },
+    {
+      "id": "detect-aihitbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; aiHitBot/2.9; +https://www.aihitdata.com/about)"
+    },
+    {
+      "id": "detect-sosospider",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; Sosospider/2.0; +http://help.soso.com/webspider.htm)"
+    },
+    {
+      "id": "detect-catchall-simple",
+      "fn": "detect",
+      "user_agent": "somenaughtybot"
+    },
+    {
+      "id": "detect-catchall-hyphen-underscore",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; some-naughty_bot2/1.0)"
+    },
+    {
+      "id": "detect-catchall-long-match",
+      "fn": "detect",
+      "user_agent": {
+        "repeat": "a",
+        "count": 8000,
+        "suffix": "bot"
+      }
+    },
+    {
+      "id": "detect-catchall-long-nonmatch",
+      "fn": "detect",
+      "user_agent": {
+        "repeat": "a",
+        "count": 8000
+      }
+    },
+    {
+      "id": "detect-yandex-bot-precedence",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)"
+    },
+    {
+      "id": "detect-yandex-images",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (compatible; YandexImages/3.0; +http://yandex.com/bots)"
+    },
+    {
+      "id": "detect-yandex-bare",
+      "fn": "detect",
+      "user_agent": "Yandex"
+    },
+    {
+      "id": "detect-yandex-near-search",
+      "fn": "detect",
+      "user_agent": "YandexSearc/1.0"
+    },
+    {
+      "id": "detect-yandex-search-excluded-by-lookahead",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36 YandexSearch/24.1"
+    },
+    {
+      "id": "detect-yandex-search-lowercase",
+      "fn": "detect",
+      "user_agent": "yandexsearch/2.0"
+    },
+    {
+      "id": "detect-yandex-search-then-yandexbot",
+      "fn": "detect",
+      "user_agent": "YandexSearch/1.0 YandexBot/3.0"
+    },
+    {
+      "id": "detect-yandex-search-then-googlebot",
+      "fn": "detect",
+      "user_agent": "YandexSearch/1.0 Googlebot/2.1"
+    },
+    {
+      "id": "detect-googlebot-before-yandexbot",
+      "fn": "detect",
+      "user_agent": "Googlebot/2.1 YandexBot/3.0"
+    },
+    {
+      "id": "detect-yandex-quoted-excluded",
+      "fn": "detect",
+      "user_agent": "\"Yandex\""
+    },
+    {
+      "id": "detect-yandex-module2-excluded",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 11; YandexModule2) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-browser-chrome-windows",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    },
+    {
+      "id": "detect-browser-firefox-linux",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:125.0) Gecko/20100101 Firefox/125.0"
+    },
+    {
+      "id": "detect-browser-safari-macos",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15"
+    },
+    {
+      "id": "detect-browser-iphone-safari",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1"
+    },
+    {
+      "id": "detect-browser-android-chrome",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.6367.82 Mobile Safari/537.36"
+    },
+    {
+      "id": "detect-browser-edge-windows",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36 Edg/124.0.0.0"
+    },
+    {
+      "id": "detect-browser-opera-mini",
+      "fn": "detect",
+      "user_agent": "Opera/9.80 (Android; Opera Mini/36.2.2254/119.132; U; id) Presto/2.12.423 Version/12.16"
+    },
+    {
+      "id": "detect-browser-dalvik",
+      "fn": "detect",
+      "user_agent": "Dalvik/2.1.0 (Linux; U; Android 13; SM-S911B Build/TP1A.220624.014)"
+    },
+    {
+      "id": "detect-browser-amazon-cloudfront",
+      "fn": "detect",
+      "user_agent": "Amazon CloudFront"
+    },
+    {
+      "id": "detect-exclusion-cubot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 10; CUBOT NOTE 20) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.210 Mobile Safari/537.36"
+    },
+    {
+      "id": "detect-exclusion-ipod",
+      "fn": "detect",
+      "user_agent": "iPod"
+    },
+    {
+      "id": "detect-exclusion-m-bot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 6.0; M bot Build/MRA58K) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-crono",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 8.1; CRONO Build/OPM1) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-b-bot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 7.0; B bot Build/NRD90M) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-idbot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 8.0; IDbot Build/OPR1) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-power-bot",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 9; POWER BOT Build/PPR1) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-octopus-core",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 9; OCTOPUS-CORE) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-htc-botdugls",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Linux; Android 7.0; htc_botdugls Build/NRD90M) AppleWebKit/537.36"
+    },
+    {
+      "id": "detect-exclusion-super-android",
+      "fn": "detect",
+      "user_agent": "super/12/Android/13"
+    },
+    {
+      "id": "detect-exclusion-preserves-name-intelligence",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Name Intelligence (+http://example.com/info)"
+    },
+    {
+      "id": "detect-sec-ch-ua-headless-chrome",
+      "fn": "detect",
+      "user_agent": "\"HeadlessChrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\""
+    },
+    {
+      "id": "detect-sec-ch-ua-google-chrome",
+      "fn": "detect",
+      "user_agent": "\"Google Chrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\""
+    },
+    {
+      "id": "detect-sec-ch-ua-yandex-quoted",
+      "fn": "detect",
+      "user_agent": "\"Chromium\";v=\"128\", \"Not;A=Brand\";v=\"24\", \"Yandex\";v=\"24\""
+    },
+    {
+      "id": "detect-empty-string",
+      "fn": "detect",
+      "user_agent": ""
+    },
+    {
+      "id": "detect-whitespace-only",
+      "fn": "detect",
+      "user_agent": "   \t\r\n\u000b\u0000  "
+    },
+    {
+      "id": "detect-only-excluded-tokens",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0 Safari/537.36 Linux x64"
+    },
+    {
+      "id": "detect-ascii-case-folding-kelvin",
+      "fn": "detect",
+      "user_agent": "slac\u212abot/1.0"
+    },
+    {
+      "id": "detect-ascii-digits-only",
+      "fn": "detect",
+      "user_agent": "Go \u0661.\u0662 package http"
+    },
+    {
+      "id": "detect-ctor-user-agent",
+      "fn": "detect",
+      "ctor_user_agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://example.com/bot.html)"
+    },
+    {
+      "id": "detect-newline-in-ua",
+      "fn": "detect",
+      "user_agent": "Mozilla/5.0\nGooglebot/2.1"
+    }
+  ]
+}

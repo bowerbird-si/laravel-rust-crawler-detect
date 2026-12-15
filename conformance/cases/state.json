@@ -1,0 +1,108 @@
+{
+  "cases": [
+    {
+      "id": "state-matches-reset-across-calls",
+      "fn": "sequence",
+      "steps": [
+        {
+          "op": "is_crawler",
+          "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 7_1 like Mac OS X) AppleWebKit (KHTML, like Gecko) Mobile (compatible; Yahoo Ad monitoring; https://help.yahoo.com/kb/yahoo-ad-monitoring-SLN24857.html)"
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "This should not match"
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 7_1 like Mac OS X) AppleWebKit (KHTML, like Gecko) Mobile (compatible; Yahoo Ad monitoring; https://help.yahoo.com/kb/yahoo-ad-monitoring-SLN24857.html)"
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": ""
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 7_1 like Mac OS X) AppleWebKit (KHTML, like Gecko) Mobile (compatible; Yahoo Ad monitoring; https://help.yahoo.com/kb/yahoo-ad-monitoring-SLN24857.html)"
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "iPod"
+        }
+      ]
+    },
+    {
+      "id": "state-explicit-agent-does-not-mutate-stored-agent",
+      "fn": "sequence",
+      "ctor_user_agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+      "steps": [
+        {
+          "op": "is_crawler",
+          "user_agent": "Googlebot/2.1"
+        },
+        {
+          "op": "is_crawler"
+        }
+      ]
+    },
+    {
+      "id": "state-empty-explicit-agent-falls-back-to-stored",
+      "fn": "sequence",
+      "ctor_user_agent": "Googlebot/2.1",
+      "steps": [
+        {
+          "op": "is_crawler",
+          "user_agent": ""
+        },
+        {
+          "op": "is_crawler",
+          "user_agent": "   "
+        }
+      ]
+    },
+    {
+      "id": "state-set-headers-and-rebuild-user-agent",
+      "fn": "sequence",
+      "headers": {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124.0.0.0 Safari/537.36"
+      },
+      "steps": [
+        {
+          "op": "is_crawler"
+        },
+        {
+          "op": "set_http_headers",
+          "headers": {
+            "User-Agent": "Googlebot/2.1"
+          }
+        },
+        {
+          "op": "is_crawler"
+        },
+        {
+          "op": "set_user_agent",
+          "user_agent": null
+        },
+        {
+          "op": "is_crawler"
+        },
+        {
+          "op": "set_user_agent",
+          "user_agent": "Mozilla/5.0 Safari/537.36"
+        },
+        {
+          "op": "is_crawler"
+        }
+      ]
+    },
+    {
+      "id": "state-compile-regex-basic",
+      "fn": "compile_regex",
+      "patterns": ["Googlebot", "bingbot"]
+    },
+    {
+      "id": "state-compile-regex-open-prefix",
+      "fn": "compile_regex",
+      "patterns": ["Googlebot", "[a-z0-9\\-_]*(bot|spider)"]
+    }
+  ]
+}

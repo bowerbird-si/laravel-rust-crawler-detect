@@ -1,0 +1,25 @@
+[package]
+name = "laravel-rust-crawler-detect-core"
+description = "Rust port of jaybizzle/crawler-detect: framework-free core for detecting bots, crawlers and spiders from User-Agent and HTTP headers. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-crawler-detect-core"
+readme = "README.md"
+keywords = ["laravel", "crawler", "bot-detection", "user-agent", "crawler-detect"]
+categories = ["web-programming", "text-processing"]
+include = ["src/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+regex.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

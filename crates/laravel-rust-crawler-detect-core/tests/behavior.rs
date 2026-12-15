@@ -1,0 +1,174 @@
+//! Focused checks for crawler matching, state and limits.
+
+use laravel_rust_crawler_detect_core::{CrawlerDetect, CrawlerDetectError, Detection, Limits, compile_regex};
+
+#[test]
+fn detector_is_send_and_sync() {
+    fn assert_traits<T: Send + Sync>() {}
+    assert_traits::<CrawlerDetect>();
+    assert_traits::<Detection>();
+}
+
+#[test]
+fn input_and_header_limits_enforced() -> Result<(), CrawlerDetectError> {
+    let limits = Limits::default().with_max_headers(2).with_max_input_bytes(10);
+    let mut detector = CrawlerDetect::with_limits(limits);
+    assert_eq!(detector.limits(), &limits);
+    assert!(detector.try_is_crawler(Some("Googlebot"))?);
+    assert_eq!(
+        detector.try_is_crawler(Some("Googlebot/1")),
+        Err(CrawlerDetectError::InputTooLong { len: 11, max: 10 })
+    );
+    assert_eq!(detector.get_matches(), None);
+    assert!(!detector.is_crawler(Some("Googlebot/1")));
+    assert!(detector.try_is_crawler(Some("Googlebot/"))?);
+    detector.try_set_http_headers([("User-Agent", "Googlebot")])?;
+    assert_eq!(detector.try_set_user_agent(None)?, Some("Googlebot "));
+    assert_eq!(
+        detector.try_set_http_headers(std::iter::repeat(("Ignored", ""))),
+        Err(CrawlerDetectError::TooManyHeaders { count: 3, max: 2 })
+    );
+    assert_eq!(detector.try_set_user_agent(None)?, Some("Googlebot "));
+    assert_eq!(
+        detector.detect_headers([("User-Agent", &["12345", "6789"][..])]),
+        Err(CrawlerDetectError::InputTooLong { len: 11, max: 10 })
+    );
+    assert!(!detector.detect_headers([("Cookie", "12345678901")])?.is_crawler());
+    detector.try_set_http_headers([("User-Agent", "Googlebot"), ("From", "")])?;
+    assert_eq!(
+        detector.try_set_user_agent(None),
+        Err(CrawlerDetectError::InputTooLong { len: 11, max: 10 })
+    );
+    assert_eq!(detector.get_user_agent(), Some("Googlebot "));
+    assert_eq!(
+        detector.try_set_user_agent(Some("éééééé")),
+        Err(CrawlerDetectError::InputTooLong { len: 12, max: 10 })
+    );
+    Ok(())
+}
+
+#[test]
+fn custom_patterns_and_exclusions_work() -> Result<(), CrawlerDetectError> {
+    let mut detector = CrawlerDetect::builder()
+        .crawlers(["^indexer", "agent-..", r"\d{2}"])
+        .exclusions(["noise"])
+        .headers([("X-Device", "NOISEIndexer/1.0"), ("User-Agent", "Googlebot")])
+        .ua_http_headers(["X-Device"])
+        .build()?;
+    assert_eq!(detector.get_ua_http_headers(), &["HTTP_X_DEVICE"]);
+    assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
+    assert!(detector.try_is_crawler(None)?);
+    assert_eq!(detector.get_matches(), Some("Indexer"));
+    assert_eq!(detector.detect("agent-🐈é")?.matches(), Some("agent-🐈é"));
+    assert!(!detector.detect("agent-🦀\n.")?.is_crawler());
+    assert!(!detector.detect("Googlebot Yandex")?.is_crawler());
+    assert!(!detector.detect("٣١")?.is_crawler());
+    assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
+    assert_eq!(detector.get_matches(), Some("Indexer"));
+    let empty = CrawlerDetect::builder()
+        .crawlers(std::iter::empty::<String>())
+        .build()?;
+    assert!(!empty.detect("YandexBot")?.is_crawler());
+    Ok(())
+}
+
+#[test]
+fn header_order_and_canonical_collisions() -> Result<(), CrawlerDetectError> {
+    let detector = CrawlerDetect::new();
+    let result = detector.detect_headers([
+        ("From", "Googlebot"),
+        ("HTTP_USER_AGENT", "First"),
+        ("user-agent", "Final"),
+        ("Http-User-Agent", "Ignored"),
+    ])?;
+    assert_eq!(result.user_agent(), Some("Final Googlebot "));
+    assert_eq!(result.matches(), Some("Googlebot"));
+    assert_eq!(
+        detector
+            .detect_headers([("user-agent", Vec::<String>::new())])?
+            .user_agent(),
+        Some(" ")
+    );
+    Ok(())
+}
+
+#[test]
+fn compile_regex_rejects_lookaround() {
+    for pattern in [
+        r"yandex(?!search)",
+        r"(?<=foo)bot",
+        r"foo(?=bar)",
+        r"(?<!no)bot",
+        r"(bot)\1",
+    ] {
+        assert!(
+            matches!(compile_regex(&[pattern]), Err(CrawlerDetectError::InvalidPattern { pattern: invalid, .. }) if invalid == pattern)
+        );
+        assert!(
+            matches!(CrawlerDetect::builder().crawlers([pattern]).build(), Err(CrawlerDetectError::InvalidPattern { pattern: invalid, .. }) if invalid == pattern)
+        );
+    }
+}
+
+#[test]
+fn compiled_regex_limit_is_enforced() {
+    let limits = Limits::default().with_max_regex_size_bytes(64);
+    assert!(matches!(
+        CrawlerDetect::builder()
+            .limits(limits)
+            .crawlers(["a{10000}"])
+            .build(),
+        Err(CrawlerDetectError::RegexLimitExceeded { .. })
+    ));
+    assert!(matches!(
+        CrawlerDetect::with_limits(limits).detect("Googlebot"),
+        Err(CrawlerDetectError::RegexLimitExceeded { .. })
+    ));
+}
+
+#[test]
+fn yandex_negative_lookahead_precedence() -> Result<(), CrawlerDetectError> {
+    let detector = CrawlerDetect::new();
+    for (input, expected) in [
+        ("YandexBot", Some("Yandex")),
+        ("YandexSearch", None),
+        ("YandexSearch YandexBot", Some("Yandex")),
+        ("Googlebot YandexBot", Some("Googlebot")),
+        ("🦀YaNdEx", Some("YaNdEx")),
+        ("YandexSea", Some("Yandex")),
+        ("YandexSearchBot", Some("YandexSearchBot")),
+    ] {
+        assert_eq!(detector.detect(input)?.matches(), expected, "{input}");
+    }
+    Ok(())
+}
+
+#[test]
+fn catch_all_linear_time_and_full_token() -> Result<(), CrawlerDetectError> {
+    let detector = CrawlerDetect::new();
+    let filler = "a".repeat(8_000);
+    assert!(!detector.detect(&filler)?.is_crawler());
+    let token = format!("{filler}bot");
+    assert_eq!(detector.detect(&token)?.matches(), Some(token.as_str()));
+    Ok(())
+}
+
+#[test]
+fn amazon_cloudfront_is_not_a_crawler() -> Result<(), CrawlerDetectError> {
+    assert!(!CrawlerDetect::new().detect("Amazon CloudFront")?.is_crawler());
+    Ok(())
+}
+
+#[test]
+fn builtin_ascii_folding_scalar_dots_and_php_trim() -> Result<(), CrawlerDetectError> {
+    let detector = CrawlerDetect::new();
+    assert_eq!(detector.detect("slacKbot/1.0")?.matches(), Some("bot"));
+    assert!(!detector.detect("Go ١.٢ package http")?.is_crawler());
+    assert_eq!(detector.detect("x86_🦀éGooglebot")?.matches(), Some("Googlebot"));
+    assert_eq!(
+        detector.detect(" \t\n\r\0\x0bb0t\x0b\0\r\n\t ")?.matches(),
+        Some("b0t")
+    );
+    assert!(!detector.detect("\x0cb0t\x0c")?.is_crawler());
+    Ok(())
+}

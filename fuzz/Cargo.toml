@@ -1,0 +1,33 @@
+[package]
+name = "laravel-rust-crawler-detect-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+laravel-rust-crawler-detect-core = { path = "../crates/laravel-rust-crawler-detect-core" }
+
+[[bin]]
+name = "is_crawler"
+path = "fuzz_targets/is_crawler.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "headers"
+path = "fuzz_targets/headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "compile_regex"
+path = "fuzz_targets/compile_regex.rs"
+test = false
+doc = false
+bench = false

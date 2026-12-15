@@ -1,0 +1,179 @@
+{
+  "cases": [
+    {
+      "id": "headers-ua-http-headers-list",
+      "fn": "ua_http_headers"
+    },
+    {
+      "id": "headers-sapi-bingbot-and-server-vars",
+      "fn": "headers",
+      "headers": {
+        "DOCUMENT_ROOT": "/var/www/example",
+        "GATEWAY_INTERFACE": "CGI/1.1",
+        "HTTP_ACCEPT": "*/*",
+        "HTTP_FROM": "bingbot(at)example.test",
+        "HTTP_HOST": "www.example.com",
+        "HTTP_USER_AGENT": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+        "QUERY_STRING": "order=closingDate",
+        "REMOTE_ADDR": "127.0.0.1",
+        "REQUEST_METHOD": "GET",
+        "REQUEST_URI": "/?test=testing"
+      }
+    },
+    {
+      "id": "headers-sapi-http-from-with-browser-ua",
+      "fn": "headers",
+      "headers": {
+        "HTTP_FROM": "googlebot(at)example.test",
+        "HTTP_USER_AGENT": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "id": "headers-sapi-mixed-case",
+      "fn": "headers",
+      "headers": {
+        "Http_User_Agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+      }
+    },
+    {
+      "id": "headers-psr7-array-values",
+      "fn": "headers",
+      "headers": {
+        "Host": ["www.example.com"],
+        "User-Agent": ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"]
+      }
+    },
+    {
+      "id": "headers-psr7-multi-value-joined",
+      "fn": "headers",
+      "headers": {
+        "User-Agent": ["CustomClient/1.0", "Googlebot/2.1"]
+      }
+    },
+    {
+      "id": "headers-lowercase-dashed-array",
+      "fn": "headers",
+      "headers": {
+        "user-agent": ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"]
+      }
+    },
+    {
+      "id": "headers-scalar-lowercase-dashed",
+      "fn": "headers",
+      "headers": {
+        "user-agent": "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"
+      }
+    },
+    {
+      "id": "headers-non-sapi-from-with-browser-ua",
+      "fn": "headers",
+      "headers": {
+        "From": ["googlebot(at)example.test"],
+        "User-Agent": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"]
+      }
+    },
+    {
+      "id": "headers-non-sapi-sec-ch-ua",
+      "fn": "headers",
+      "headers": {
+        "Sec-CH-UA": ["\"HeadlessChrome\";v=\"129\", \"Not=A?Brand\";v=\"8\", \"Chromium\";v=\"129\""]
+      }
+    },
+    {
+      "id": "headers-non-header-server-vars-ignored",
+      "fn": "headers",
+      "headers": {
+        "REQUEST_URI": "/?utm_source=bingbot",
+        "QUERY_STRING": "utm_source=bingbot",
+        "HTTP_USER_AGENT": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+      }
+    },
+    {
+      "id": "headers-http-prefixed-hyphenated-ignored",
+      "fn": "headers",
+      "headers": {
+        "Http-User-Agent": ["Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)"],
+        "Http-From": ["googlebot(at)example.test"],
+        "User-Agent": ["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"]
+      }
+    },
+    {
+      "id": "headers-alt-operamini-phone-ua",
+      "fn": "headers",
+      "headers": {
+        "X-OperaMini-Phone-UA": "Googlebot/2.1"
+      }
+    },
+    {
+      "id": "headers-alt-x-device-user-agent",
+      "fn": "headers",
+      "headers": {
+        "X-Device-User-Agent": "bingbot/2.0"
+      }
+    },
+    {
+      "id": "headers-alt-x-original-user-agent",
+      "fn": "headers",
+      "headers": {
+        "X-Original-User-Agent": "DuckDuckBot/1.0"
+      }
+    },
+    {
+      "id": "headers-alt-x-skyfire-phone",
+      "fn": "headers",
+      "headers": {
+        "X-Skyfire-Phone": "Baiduspider/2.0"
+      }
+    },
+    {
+      "id": "headers-alt-x-bolt-phone-ua",
+      "fn": "headers",
+      "headers": {
+        "X-Bolt-Phone-UA": "Twitterbot/1.0"
+      }
+    },
+    {
+      "id": "headers-alt-device-stock-ua",
+      "fn": "headers",
+      "headers": {
+        "Device-Stock-UA": "Applebot/0.1"
+      }
+    },
+    {
+      "id": "headers-alt-x-ucbrowser-device-ua",
+      "fn": "headers",
+      "headers": {
+        "X-UCBrowser-Device-UA": "Slackbot/1.0"
+      }
+    },
+    {
+      "id": "headers-alt-x-scanner",
+      "fn": "headers",
+      "headers": {
+        "X-Scanner": "Netsparker"
+      }
+    },
+    {
+      "id": "headers-concatenation-priority-order",
+      "fn": "headers",
+      "headers": {
+        "Sec-CH-UA": "\"Chromium\";v=\"129\"",
+        "From": "ops(at)example.test",
+        "User-Agent": "CustomBrowser/1.0"
+      }
+    },
+    {
+      "id": "headers-empty-gives-null-user-agent",
+      "fn": "headers",
+      "headers": {}
+    },
+    {
+      "id": "headers-unrelated-http-headers-only",
+      "fn": "headers",
+      "headers": {
+        "HTTP_ACCEPT": "text/html",
+        "HTTP_HOST": "example.com"
+      }
+    }
+  ]
+}

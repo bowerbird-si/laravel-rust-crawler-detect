@@ -1,0 +1,411 @@
+//! Framework-free crawler detection for user-agent strings and HTTP headers.
+//!
+//! ```
+//! use laravel_rust_crawler_detect_core::CrawlerDetect;
+//!
+//! let detection = CrawlerDetect::new().detect("Googlebot/2.1")?;
+//! assert!(detection.is_crawler());
+//! assert_eq!(detection.matches(), Some("Googlebot"));
+//! # Ok::<(), laravel_rust_crawler_detect_core::CrawlerDetectError>(())
+//! ```
+#![forbid(unsafe_code)]
+#![deny(missing_docs)]
+
+mod generated;
+mod headers;
+mod limits;
+mod matcher;
+
+use std::borrow::Cow;
+use std::sync::Arc;
+
+pub use generated::{RAW_CRAWLERS, RAW_EXCLUSIONS, UA_HTTP_HEADERS, UPSTREAM_COMMIT, UPSTREAM_VERSION};
+pub use headers::HeaderValues;
+pub use limits::{
+    DEFAULT_MAX_DFA_SIZE_BYTES, DEFAULT_MAX_HEADERS, DEFAULT_MAX_INPUT_BYTES, DEFAULT_MAX_REGEX_SIZE_BYTES,
+    Limits,
+};
+pub use matcher::compile_regex;
+
+use headers::{DEFAULT_HEADERS, Headers, canonical_name, collect_headers, combine_headers};
+use matcher::{BUILTIN, CompiledMatcher};
+
+/// Returns the upstream header list used by PHP's `CrawlerDetect::getUaHttpHeaders`.
+///
+/// ```
+/// use laravel_rust_crawler_detect_core::default_ua_http_headers;
+///
+/// assert_eq!(default_ua_http_headers()[0], "HTTP_USER_AGENT");
+/// ```
+pub fn default_ua_http_headers() -> &'static [&'static str] {
+    UA_HTTP_HEADERS
+}
+
+/// Failures from the Rust detector's fallible APIs.
+///
+/// ```
+/// use laravel_rust_crawler_detect_core::{compile_regex, CrawlerDetectError};
+///
+/// assert!(matches!(compile_regex(&["(?=bot)"]), Err(CrawlerDetectError::InvalidPattern { .. })));
+/// ```
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CrawlerDetectError {
+    /// An input exceeded the configured byte limit.
+    #[error("input is {len} bytes, limit is {max} bytes")]
+    InputTooLong {
+        /// Measured byte length.
+        len: usize,
+        /// Configured byte limit.
+        max: usize,
+    },
+    /// The iterator yielded more entries than the configured header limit.
+    #[error("received at least {count} headers, limit is {max}")]
+    TooManyHeaders {
+        /// Number of entries encountered when the limit was exceeded.
+        count: usize,
+        /// Configured entry limit.
+        max: usize,
+    },
+    /// A pattern could not be parsed as a Rust regex.
+    #[error("invalid regex pattern {pattern:?}: {message}")]
+    InvalidPattern {
+        /// Pattern that failed to compile.
+        pattern: String,
+        /// Diagnostic from the regex engine.
+        message: String,
+    },
+    /// A regex exceeded the configured size limit.
+    #[error("regex size limit exceeded: {message}")]
+    RegexLimitExceeded {
+        /// Details about the limit that was exceeded.
+        message: String,
+    },
+}
+
+/// Result of a stateless evaluation, corresponding to PHP's `isCrawler` and `getMatches`.
+#[non_exhaustive]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Detection {
+    user_agent: Option<String>,
+    matched: Option<String>,
+}
+
+impl Detection {
+    /// Returns the classification from PHP's `CrawlerDetect::isCrawler`.
+    pub fn is_crawler(&self) -> bool {
+        self.matched.is_some()
+    }
+
+    /// Returns the full match, as PHP's `CrawlerDetect::getMatches` does.
+    pub fn matches(&self) -> Option<&str> {
+        self.matched.as_deref()
+    }
+
+    /// Returns the input before exclusion removal and trimming.
+    ///
+    /// For headers, this is the result of PHP's `CrawlerDetect::setUserAgent(null)`.
+    pub fn user_agent(&self) -> Option<&str> {
+        self.user_agent.as_deref()
+    }
+}
+
+/// Detector with optional stored headers and user agent, corresponding to PHP's `CrawlerDetect`.
+///
+/// ```
+/// use laravel_rust_crawler_detect_core::CrawlerDetect;
+///
+/// let mut detector = CrawlerDetect::with_headers([("User-Agent", "Googlebot/2.1")]);
+/// assert!(detector.is_crawler(None));
+/// assert_eq!(detector.get_matches(), Some("Googlebot"));
+/// ```
+#[derive(Debug, Clone, Default)]
+pub struct CrawlerDetect {
+    limits: Limits,
+    matcher: Option<Result<Arc<CompiledMatcher>, CrawlerDetectError>>,
+    ua_http_headers: Option<Arc<[Cow<'static, str>]>>,
+    headers: Headers,
+    user_agent: Option<String>,
+    matches: Option<String>,
+}
+
+impl CrawlerDetect {
+    /// Creates a detector with upstream defaults, like PHP's `CrawlerDetect::__construct`.
+    ///
+    /// The built-in patterns are compiled on first evaluation and shared across detectors.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Creates a detector from headers, like PHP's `CrawlerDetect::__construct($headers)`.
+    ///
+    /// A limit error yields a detector with empty headers and no stored user agent.
+    pub fn with_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Self {
+        Self::try_with_headers(headers).unwrap_or_default()
+    }
+
+    /// Fallible counterpart of `with_headers`, modeled on PHP's `CrawlerDetect::__construct`.
+    pub fn try_with_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Self, CrawlerDetectError> {
+        let mut detector = Self::new();
+        detector.try_set_http_headers(headers)?;
+        detector.try_set_user_agent(None)?;
+        Ok(detector)
+    }
+
+    /// Creates a detector with a stored user agent, like PHP's `CrawlerDetect::__construct`.
+    ///
+    /// An oversized value yields a detector with no stored user agent.
+    pub fn with_user_agent(user_agent: impl Into<String>) -> Self {
+        let mut detector = Self::new();
+        let agent = user_agent.into();
+        if detector.limits.check_input(agent.len()).is_ok() {
+            detector.user_agent = Some(agent);
+        }
+        detector
+    }
+
+    /// Creates a detector with the given limits and the built-in pattern and header lists.
+    ///
+    /// If compilation exceeds the supplied regex size limit, fallible detection
+    /// methods return the compilation error. Use the builder to get that error at construction.
+    pub fn with_limits(limits: Limits) -> Self {
+        Self {
+            limits,
+            matcher: configured_matcher(limits, None, None),
+            ..Self::new()
+        }
+    }
+
+    /// Starts configuring the Rust equivalent of PHP's `CrawlerDetect`.
+    pub fn builder() -> CrawlerDetectBuilder {
+        CrawlerDetectBuilder::default()
+    }
+
+    /// Replaces headers, like PHP's `CrawlerDetect::setHttpHeaders`.
+    ///
+    /// The stored user agent is refreshed by a separate call to `set_user_agent(None)`.
+    /// A limit error preserves the previous headers.
+    pub fn set_http_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        &mut self,
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) {
+        let _ = self.try_set_http_headers(headers);
+    }
+
+    /// Fallible counterpart of PHP's `CrawlerDetect::setHttpHeaders`.
+    ///
+    /// Headers are replaced after all entries pass the configured limits. For duplicate
+    /// canonical names, the last entry wins.
+    pub fn try_set_http_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        &mut self,
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<(), CrawlerDetectError> {
+        self.headers = collect_headers(headers, self.get_ua_http_headers(), self.limits)?;
+        Ok(())
+    }
+
+    /// Returns the canonical header list, like PHP's `CrawlerDetect::getUaHttpHeaders`.
+    pub fn get_ua_http_headers(&self) -> &[Cow<'static, str>] {
+        self.ua_http_headers.as_deref().unwrap_or(&DEFAULT_HEADERS)
+    }
+
+    /// Stores an explicit user agent or rebuilds it from the headers when passed `None`.
+    ///
+    /// Like PHP's `CrawlerDetect::setUserAgent`, this returns the stored value on success.
+    /// On a limit error, the previous value is preserved and this returns `None`.
+    pub fn set_user_agent(&mut self, user_agent: Option<&str>) -> Option<&str> {
+        self.try_set_user_agent(user_agent).ok().flatten()
+    }
+
+    /// Fallible counterpart of PHP's `CrawlerDetect::setUserAgent`.
+    pub fn try_set_user_agent(
+        &mut self,
+        user_agent: Option<&str>,
+    ) -> Result<Option<&str>, CrawlerDetectError> {
+        self.user_agent = match user_agent {
+            Some(agent) => {
+                self.limits.check_input(agent.len())?;
+                Some(agent.to_owned())
+            }
+            None => combine_headers(&self.headers, self.get_ua_http_headers(), self.limits)?,
+        };
+        Ok(self.get_user_agent())
+    }
+
+    /// Returns the stored user agent, like PHP's `CrawlerDetect::getUserAgent`.
+    pub fn get_user_agent(&self) -> Option<&str> {
+        self.user_agent.as_deref()
+    }
+
+    /// Evaluates a user agent and records its match, like PHP's `CrawlerDetect::isCrawler`.
+    ///
+    /// An empty argument or `None` selects the stored user agent. Errors yield `false`.
+    pub fn is_crawler(&mut self, user_agent: Option<&str>) -> bool {
+        self.try_is_crawler(user_agent).unwrap_or(false)
+    }
+
+    /// Fallible counterpart of PHP's `CrawlerDetect::isCrawler`.
+    ///
+    /// Every call clears the previous match. The supplied user agent is used for this call only.
+    pub fn try_is_crawler(&mut self, user_agent: Option<&str>) -> Result<bool, CrawlerDetectError> {
+        self.matches = None;
+        let agent = user_agent
+            .filter(|agent| !agent.is_empty())
+            .or(self.get_user_agent())
+            .unwrap_or_default();
+        self.matches = self.find(agent)?;
+        Ok(self.matches.is_some())
+    }
+
+    /// Returns the last stateful match, like PHP's `CrawlerDetect::getMatches`.
+    pub fn get_matches(&self) -> Option<&str> {
+        self.matches.as_deref()
+    }
+
+    /// Evaluates an explicit user agent with PHP's `CrawlerDetect::isCrawler` rules.
+    ///
+    /// This method leaves the stored user agent and match unchanged.
+    pub fn detect(&self, user_agent: &str) -> Result<Detection, CrawlerDetectError> {
+        let matched = self.find(user_agent)?;
+        Ok(Detection {
+            user_agent: Some(user_agent.to_owned()),
+            matched,
+        })
+    }
+
+    /// Evaluates supplied headers with PHP's `CrawlerDetect` header and detection rules.
+    ///
+    /// This method leaves the stored headers, user agent and match unchanged.
+    pub fn detect_headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        &self,
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Result<Detection, CrawlerDetectError> {
+        let allowed = self.get_ua_http_headers();
+        let stored = collect_headers(headers, allowed, self.limits)?;
+        let user_agent = combine_headers(&stored, allowed, self.limits)?;
+        let matched = self.find(user_agent.as_deref().unwrap_or_default())?;
+        Ok(Detection { user_agent, matched })
+    }
+
+    /// Returns the limits used by the detector.
+    pub fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
+    fn find(&self, agent: &str) -> Result<Option<String>, CrawlerDetectError> {
+        self.limits.check_input(agent.len())?;
+        let matcher = match &self.matcher {
+            Some(configured) => configured.as_deref().map_err(Clone::clone)?,
+            None => &BUILTIN,
+        };
+        Ok(matcher.find(agent))
+    }
+}
+
+fn configured_matcher(
+    limits: Limits,
+    crawlers: Option<&[String]>,
+    exclusions: Option<&[String]>,
+) -> Option<Result<Arc<CompiledMatcher>, CrawlerDetectError>> {
+    let defaults = Limits::default();
+    let custom = crawlers.is_some()
+        || exclusions.is_some()
+        || limits.max_regex_size_bytes() != defaults.max_regex_size_bytes()
+        || limits.max_dfa_size_bytes() != defaults.max_dfa_size_bytes();
+    custom.then(|| CompiledMatcher::new(limits, crawlers, exclusions).map(Arc::new))
+}
+
+/// Configures the Rust equivalent of PHP's `CrawlerDetect`.
+///
+/// ```
+/// use laravel_rust_crawler_detect_core::CrawlerDetect;
+///
+/// let detector = CrawlerDetect::builder().crawlers(["^indexer"]).build()?;
+/// assert!(detector.detect("Indexer/1.0")?.is_crawler());
+/// # Ok::<(), laravel_rust_crawler_detect_core::CrawlerDetectError>(())
+/// ```
+#[derive(Debug, Clone, Default)]
+pub struct CrawlerDetectBuilder {
+    limits: Limits,
+    crawlers: Option<Vec<String>>,
+    exclusions: Option<Vec<String>>,
+    ua_http_headers: Option<Vec<Cow<'static, str>>>,
+    headers: Vec<(String, HeaderValues)>,
+    user_agent: Option<String>,
+}
+
+impl CrawlerDetectBuilder {
+    /// Sets the limits applied to regex compilation and input.
+    pub fn limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
+
+    /// Replaces the patterns from PHP's crawler fixture.
+    ///
+    /// Patterns use Rust regex syntax with ASCII case folding and shorthand
+    /// character classes by default. A scoped `(?u:...)` enables Unicode mode.
+    pub fn crawlers(mut self, patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.crawlers = Some(patterns.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// Replaces the patterns from PHP's exclusion fixture, using the crawler pattern syntax.
+    pub fn exclusions(mut self, patterns: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.exclusions = Some(patterns.into_iter().map(Into::into).collect());
+        self
+    }
+
+    /// Replaces PHP's default user-agent header list, in evaluation order.
+    ///
+    /// Accepts both ordinary and SAPI-style header names and stores them in canonical form.
+    pub fn ua_http_headers(mut self, names: impl IntoIterator<Item = impl AsRef<str>>) -> Self {
+        self.ua_http_headers = Some(
+            names
+                .into_iter()
+                .map(|name| Cow::Owned(canonical_name(name.as_ref())))
+                .collect(),
+        );
+        self
+    }
+
+    /// Supplies initial headers, like PHP's `CrawlerDetect::__construct`.
+    ///
+    /// The builder stages these entries until `build`. Use `CrawlerDetect::try_with_headers`
+    /// or `CrawlerDetect::detect_headers` to enforce limits while consuming request headers.
+    pub fn headers<K: AsRef<str>, V: Into<HeaderValues>>(
+        mut self,
+        headers: impl IntoIterator<Item = (K, V)>,
+    ) -> Self {
+        self.headers = headers
+            .into_iter()
+            .map(|(name, value)| (name.as_ref().to_owned(), value.into()))
+            .collect();
+        self
+    }
+
+    /// Supplies an explicit initial user agent, like PHP's `CrawlerDetect::__construct`.
+    pub fn user_agent(mut self, user_agent: impl Into<String>) -> Self {
+        self.user_agent = Some(user_agent.into());
+        self
+    }
+
+    /// Constructs the detector and reports invalid patterns or exceeded limits.
+    pub fn build(self) -> Result<CrawlerDetect, CrawlerDetectError> {
+        let matcher = configured_matcher(self.limits, self.crawlers.as_deref(), self.exclusions.as_deref())
+            .transpose()?;
+        let mut detector = CrawlerDetect {
+            limits: self.limits,
+            matcher: matcher.map(Ok),
+            ua_http_headers: self.ua_http_headers.map(Arc::from),
+            ..CrawlerDetect::new()
+        };
+        detector.try_set_http_headers(self.headers)?;
+        detector.try_set_user_agent(self.user_agent.as_deref())?;
+        Ok(detector)
+    }
+}
