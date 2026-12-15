@@ -103,7 +103,7 @@ on invalid input by default. `BlockCrawlers` returns HTTP 403 for a detected cra
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-25 tests · 101 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
+27 tests · 101 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -121,7 +121,7 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect). Its licence notice is in [NOTICE](NOTICE).
+Based on [jaybizzle/crawler-detect](https://github.com/JayBizzle/Crawler-Detect) v1.4.3 and [jaybizzle/laravel-crawler-detect](https://github.com/JayBizzle/Laravel-Crawler-Detect) v2.1.0. Their MIT licence notices are in [NOTICE](NOTICE).
 
 ## Status and licence
 
