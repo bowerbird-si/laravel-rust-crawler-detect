@@ -9,10 +9,10 @@ Install `laravel-rust-crawler-detect`, register `CrawlerDetectServiceProvider`, 
 
 ## Install
 
-Add the crate from Git before the first crates.io release:
+Add the crate with Cargo:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-crawler-detect laravel-rust-crawler-detect
+cargo add laravel-rust-crawler-detect@0.1
 ```
 
 Or in `Cargo.toml`:
@@ -20,13 +20,13 @@ Or in `Cargo.toml`:
 ```toml
 [dependencies]
 laravel-rust = { version = "0.3", default-features = false }
-laravel-rust-crawler-detect = { git = "https://github.com/bowerbird-si/laravel-rust-crawler-detect" }
+laravel-rust-crawler-detect = "0.1"
 ```
 
 If you only need framework-free detection in a CLI, queue worker, or standalone service, depend on `laravel-rust-crawler-detect-core` instead:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-crawler-detect laravel-rust-crawler-detect-core
+cargo add laravel-rust-crawler-detect-core@0.1
 ```
 
 ## Quick start
