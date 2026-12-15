@@ -30,7 +30,7 @@ count = 101
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
 # ---------------------------------------------------------------------------
@@ -232,23 +232,46 @@ tests = [
 [[ability]]
 id = "laravel.service_provider"
 upstream = "LaravelCrawlerDetectServiceProvider registers CrawlerDetect singleton and alias"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-crawler-detect/tests/conformance.rs::service_provider_singleton_and_facade_match_php",
+  "crates/laravel-rust-crawler-detect/tests/middleware.rs::provider_boot_validates_config_and_registers_singleton",
+  "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
+  "conformance/cases/laravel.json#laravel-provider-facade-browser-with-override",
+]
 
 [[ability]]
 id = "laravel.facade"
 upstream = "LaravelCrawlerDetect facade (Crawler alias) exposes detection methods"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-crawler-detect/tests/conformance.rs::service_provider_singleton_and_facade_match_php",
+  "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
+  "conformance/cases/laravel.json#laravel-provider-facade-browser-with-override",
+]
 
 [[ability]]
 id = "laravel.request_helpers"
 upstream = "Request::crawler() and Request::isCrawler(?string $userAgent = null) request-scoped macros"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-crawler-detect/tests/conformance.rs::request_helpers_scoped_and_isolated_match_php",
+  "conformance/cases/laravel.json#laravel-request-macros-scoped-and-isolated",
+  "conformance/cases/laravel.json#laravel-request-macros-from-header",
+]
 
 [[ability]]
 id = "laravel.middleware"
 upstream = "Request middleware for attaching crawler detection and optional bot blocking"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-crawler-detect/tests/middleware.rs::detect_crawler_middleware_attaches_detection_for_bots_and_browsers",
+  "crates/laravel-rust-crawler-detect/tests/middleware.rs::detect_crawler_middleware_handles_oversized_input_fail_closed_and_allow",
+  "crates/laravel-rust-crawler-detect/tests/middleware.rs::block_crawlers_middleware_rejects_bots_and_allows_browsers",
+  "crates/laravel-rust-crawler-detect/tests/middleware.rs::request_headers_handle_multi_value_and_non_utf8_safely",
+  "conformance/cases/laravel.json#laravel-provider-singleton-and-facade-crawler",
+]

@@ -3,8 +3,8 @@ name = "laravel-rust-crawler-detect"
 description = "Rust port of jaybizzle/crawler-detect: detect bots, crawlers and spiders from User-Agent and related HTTP headers. Community package, not affiliated with Laravel."
 documentation = "https://docs.rs/laravel-rust-crawler-detect"
 readme = "README.md"
-keywords = ["laravel", "crawler-detect", "jaybizzle"]
-categories = ["web-programming"]
+keywords = ["laravel", "crawler", "bot-detection", "user-agent", "crawler-detect"]
+categories = ["web-programming", "text-processing"]
 include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
 version.workspace = true
 edition.workspace = true
@@ -15,6 +15,13 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
+laravel-rust = { workspace = true }
+laravel-rust-crawler-detect-core = { version = "0.1.0", path = "../laravel-rust-crawler-detect-core" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = "1.0.157"
+tokio = { version = "1", default-features = false, features = ["macros", "rt-multi-thread", "sync"] }
 
 [lints]
 workspace = true

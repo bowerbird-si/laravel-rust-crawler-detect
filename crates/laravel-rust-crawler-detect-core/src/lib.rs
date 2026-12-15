@@ -84,8 +84,9 @@ pub enum CrawlerDetectError {
 }
 
 /// Result of a stateless evaluation, corresponding to PHP's `isCrawler` and `getMatches`.
+/// The default represents a non-crawler result with no user agent or match.
 #[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Detection {
     user_agent: Option<String>,
     matched: Option<String>,
