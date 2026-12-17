@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-// Runs every case in ../cases through jaybizzle/crawler-detect v1.4.3 and
-// jaybizzle/laravel-crawler-detect v2.1.0, writing deterministic fixtures and
-// a manifest.json provenance record to ../fixtures.
+// Runs every case in ../cases through jaybizzle/crawler-detect dev-master
+// (commit 0a5100bf) and jaybizzle/laravel-crawler-detect v2.1.0, writing
+// deterministic fixtures and a manifest.json provenance record to ../fixtures.
 
 require __DIR__ . '/vendor/autoload.php';
 

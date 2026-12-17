@@ -4,8 +4,8 @@ schema = 1
 
 [upstream]
 package = "jaybizzle/crawler-detect"
-version = "1.4.3"
-commit = "1a667c348758a38aa7ab82d596bdc11e2da63002"
+version = "dev-master"
+commit = "0a5100bf3044993b6c754675269dab4fa5be8dc9"
 license = "MIT"
 url = "https://github.com/JayBizzle/Crawler-Detect"
 
@@ -15,7 +15,7 @@ image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cb
 php = "8.5"
 
 [environment.packages]
-"jaybizzle/crawler-detect" = "v1.4.3"
+"jaybizzle/crawler-detect" = "dev-master"
 "jaybizzle/laravel-crawler-detect" = "v2.1.0"
 "laravel/framework" = "v13.46.0"
 "symfony/http-foundation" = "v8.2.1"
@@ -26,15 +26,15 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 103
+count = 122
 source = "self"
 
 [parity]
 level = "full"
-verified = 2026-12-15
+verified = 2026-12-17
 
 # ---------------------------------------------------------------------------
-# Core detection (jaybizzle/crawler-detect v1.4.3)
+# Core detection (jaybizzle/crawler-detect dev-master 0a5100bf)
 # ---------------------------------------------------------------------------
 
 [[ability]]
@@ -58,6 +58,8 @@ tests = [
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builtin_ascii_folding_byte_dots_and_php_trim",
   "conformance/cases/detection.json#detect-googlebot",
   "conformance/cases/detection.json#detect-browser-chrome-windows",
+  "conformance/cases/detection.json#detect-ai-agent-github-copilot-chat",
+  "conformance/cases/detection.json#detect-security-scanner-detectify",
 ]
 
 [[ability]]
@@ -143,16 +145,36 @@ tests = [
 ]
 
 [[ability]]
+id = "crawler_detect.http_headers.refresh"
+upstream = "CrawlerDetect::setHttpHeaders($headers) rebuilds a header-derived user agent unless one was set explicitly"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::set_http_headers_rebuilds_user_agent_unless_explicit",
+  "crates/laravel-rust-crawler-detect-core/tests/conformance.rs::state_fixtures_match_php",
+  "conformance/cases/state.json#state-set-http-headers-refreshes-user-agent",
+  "conformance/cases/state.json#state-set-http-headers-keeps-explicit-user-agent",
+  "conformance/cases/state.json#state-set-user-agent-null-resumes-following-headers",
+]
+
+[[ability]]
 id = "crawler_detect.exclusions"
-upstream = "Exclusions fixture strips browser tokens and device/app false positives before crawler matching"
+upstream = "Exclusions fixture replaces each exclusion run and its surrounding whitespace with one space before crawler matching"
 status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-crawler-detect-core/tests/conformance.rs::detection_fixtures_match_php",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::exclusion_replacement_preserves_token_boundaries_and_anchors",
   "conformance/cases/detection.json#detect-exclusion-cubot",
   "conformance/cases/detection.json#detect-exclusion-x86-utf8-dot",
   "conformance/cases/detection.json#detect-exclusion-preserves-name-intelligence",
   "conformance/cases/detection.json#detect-only-excluded-tokens",
+  "conformance/cases/detection.json#detect-exclusion-only-mozilla",
+  "conformance/cases/detection.json#detect-exclusion-no-token-join-bolinuxt",
+  "conformance/cases/detection.json#detect-exclusion-anchored-git-after-browser-prefix",
+  "conformance/cases/detection.json#detect-anchored-git-token",
+  "conformance/cases/detection.json#detect-exclusion-qqdownload-browser",
+  "conformance/cases/detection.json#detect-exclusion-xbot-senior-device",
 ]
 
 [[ability]]

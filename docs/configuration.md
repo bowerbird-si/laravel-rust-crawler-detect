@@ -54,7 +54,7 @@ fn custom_detector() -> Result<CrawlerDetect, CrawlerDetectError> {
 }
 ```
 
-Custom patterns use Rust byte-regex syntax with ASCII case folding and ASCII `\d` by default. A dot consumes one byte in this mode. Exclusions use repeated regex searches, which may take quadratic time in the bounded input length for patterns with overlapping wildcards. [Security guide](security.md#regex-costs-and-resource-limits) PCRE lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) and backreferences are rejected with `CrawlerDetectError::InvalidPattern`.
+Custom patterns use Rust byte-regex syntax with ASCII case folding and ASCII `\d` by default. A dot consumes one byte in this mode. Exclusions replace each match and its surrounding whitespace with one space, like PHP's `isCrawler`, so a leading exclusion leaves a space before the next token. Replacement uses repeated regex searches, which may take quadratic time in the bounded input length for patterns with overlapping wildcards. [Security guide](security.md#regex-costs-and-resource-limits) PCRE lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`) and backreferences are rejected with `CrawlerDetectError::InvalidPattern`.
 
 ## Error reference
 

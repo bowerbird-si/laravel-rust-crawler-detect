@@ -38,7 +38,7 @@ fn upstream_corpus() -> Result<(), Box<dyn std::error::Error>> {
         }
     }
     println!("total: {total_pass} passed, {total_mismatch} mismatched");
-    assert_eq!(total_pass + total_mismatch, 172_585);
+    assert_eq!(total_pass + total_mismatch, 173_036);
     assert_eq!(total_mismatch, 0);
     Ok(())
 }

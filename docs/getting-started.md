@@ -12,7 +12,7 @@ Install `laravel-rust-crawler-detect`, register `CrawlerDetectServiceProvider`, 
 Add the crate with Cargo:
 
 ```shellscript
-cargo add laravel-rust-crawler-detect@0.1
+cargo add laravel-rust-crawler-detect@0.2
 ```
 
 Or in `Cargo.toml`:
@@ -26,7 +26,7 @@ laravel-rust-crawler-detect = "0.2"
 If you only need framework-free detection in a CLI, queue worker, or standalone service, depend on `laravel-rust-crawler-detect-core` instead:
 
 ```shellscript
-cargo add laravel-rust-crawler-detect-core@0.1
+cargo add laravel-rust-crawler-detect-core@0.2
 ```
 
 ## Quick start
