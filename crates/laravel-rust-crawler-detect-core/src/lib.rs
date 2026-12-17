@@ -135,6 +135,7 @@ pub struct CrawlerDetect {
     ua_http_headers: Option<Arc<[Cow<'static, str>]>>,
     headers: Headers,
     user_agent: Option<String>,
+    user_agent_is_explicit: bool,
     matches: Option<String>,
 }
 
@@ -193,8 +194,9 @@ impl CrawlerDetect {
 
     /// Replaces headers, like PHP's `CrawlerDetect::setHttpHeaders`.
     ///
-    /// The stored user agent is refreshed by a separate call to `set_user_agent(None)`.
-    /// A limit error preserves the previous headers.
+    /// A stored user agent built from the headers is rebuilt from the new headers.
+    /// An explicit user agent passed to the constructor or `set_user_agent(Some(..))`
+    /// is kept. A limit error preserves the previous headers and user agent.
     pub fn set_http_headers<K: AsRef<str>, V: IntoHeaderValues>(
         &mut self,
         headers: impl IntoIterator<Item = (K, V)>,
@@ -204,13 +206,21 @@ impl CrawlerDetect {
 
     /// Fallible counterpart of PHP's `CrawlerDetect::setHttpHeaders`.
     ///
-    /// Headers are replaced after all entries pass the configured limits. For duplicate
-    /// canonical names, the last entry wins.
+    /// Headers and any rebuilt user agent replace the stored values after all
+    /// entries pass the configured limits. For duplicate canonical names, the last
+    /// entry wins. An explicit user agent is left unchanged.
     pub fn try_set_http_headers<K: AsRef<str>, V: IntoHeaderValues>(
         &mut self,
         headers: impl IntoIterator<Item = (K, V)>,
     ) -> Result<(), CrawlerDetectError> {
-        self.headers = collect_headers(headers, self.get_ua_http_headers(), self.limits)?;
+        let headers = collect_headers(headers, self.get_ua_http_headers(), self.limits)?;
+        if self.user_agent_is_explicit {
+            self.headers = headers;
+            return Ok(());
+        }
+        let user_agent = combine_headers(&headers, self.get_ua_http_headers(), self.limits)?;
+        self.headers = headers;
+        self.user_agent = user_agent;
         Ok(())
     }
 
@@ -222,7 +232,9 @@ impl CrawlerDetect {
     /// Stores an explicit user agent or rebuilds it from the headers when passed `None`.
     ///
     /// Like PHP's `CrawlerDetect::setUserAgent`, this returns the stored value on success.
-    /// On a limit error, the previous value is preserved and this returns `None`.
+    /// Passing `None` also makes the stored user agent follow later `set_http_headers`
+    /// calls again; passing `Some` marks it explicit. On a limit error, the previous
+    /// value and explicit flag are preserved and this returns `None`.
     pub fn set_user_agent(&mut self, user_agent: Option<&str>) -> Option<&str> {
         self.try_set_user_agent(user_agent).ok().flatten()
     }
@@ -232,13 +244,18 @@ impl CrawlerDetect {
         &mut self,
         user_agent: Option<&str>,
     ) -> Result<Option<&str>, CrawlerDetectError> {
-        self.user_agent = match user_agent {
+        let (stored, explicit) = match user_agent {
             Some(agent) => {
                 self.limits.check_input(agent.len())?;
-                Some(agent.to_owned())
+                (Some(agent.to_owned()), true)
             }
-            None => combine_headers(&self.headers, self.get_ua_http_headers(), self.limits)?,
+            None => (
+                combine_headers(&self.headers, self.get_ua_http_headers(), self.limits)?,
+                false,
+            ),
         };
+        self.user_agent = stored;
+        self.user_agent_is_explicit = explicit;
         Ok(self.get_user_agent())
     }
 

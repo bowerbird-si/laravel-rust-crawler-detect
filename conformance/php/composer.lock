@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "010a5dc82f611c0ebf03035c39e10b2d",
+    "content-hash": "778fcacd961d2a9444de7db02aa01311",
     "packages": [
         {
             "name": "brick/math",
@@ -1064,16 +1064,16 @@
         },
         {
             "name": "jaybizzle/crawler-detect",
-            "version": "v1.4.3",
+            "version": "dev-master",
             "source": {
                 "type": "git",
                 "url": "https://github.com/JayBizzle/Crawler-Detect.git",
-                "reference": "1a667c348758a38aa7ab82d596bdc11e2da63002"
+                "reference": "0a5100bf3044993b6c754675269dab4fa5be8dc9"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/JayBizzle/Crawler-Detect/zipball/1a667c348758a38aa7ab82d596bdc11e2da63002",
-                "reference": "1a667c348758a38aa7ab82d596bdc11e2da63002",
+                "url": "https://api.github.com/repos/JayBizzle/Crawler-Detect/zipball/0a5100bf3044993b6c754675269dab4fa5be8dc9",
+                "reference": "0a5100bf3044993b6c754675269dab4fa5be8dc9",
                 "shasum": ""
             },
             "require": {
@@ -1082,6 +1082,7 @@
             "require-dev": {
                 "phpunit/phpunit": "^8.5.52|^9.4"
             },
+            "default-branch": true,
             "type": "library",
             "autoload": {
                 "psr-4": {
@@ -1110,9 +1111,10 @@
             ],
             "support": {
                 "issues": "https://github.com/JayBizzle/Crawler-Detect/issues",
-                "source": "https://github.com/JayBizzle/Crawler-Detect/tree/v1.4.3"
+                "source": "https://github.com/JayBizzle/Crawler-Detect/tree/master"
             },
-            "time": "2026-11-13T19:40:21+00:00"
+            "time": "2026-11-27T19:33:10+00:00",
+            "published-time": "2026-11-27T19:33:15+00:00"
         },
         {
             "name": "jaybizzle/laravel-crawler-detect",
@@ -6117,14 +6119,23 @@
         }
     ],
     "packages-dev": [],
-    "aliases": [],
+    "aliases": [
+        {
+            "package": "jaybizzle/crawler-detect",
+            "version": "9999999-dev",
+            "alias": "1.4.3",
+            "alias_normalized": "1.4.3.0"
+        }
+    ],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "jaybizzle/crawler-detect": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
         "php": "^8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -100,7 +100,7 @@ fn cookbook_core_and_custom_detector_recipes_work() -> Result<(), CrawlerDetectE
         .build()?;
     assert!(
         custom
-            .detect("health-check-noise internal-indexer/1.0")?
+            .detect("internal-indexer/1.0 health-check-noise")?
             .is_crawler()
     );
     assert!(custom.detect("monitor/42")?.is_crawler());

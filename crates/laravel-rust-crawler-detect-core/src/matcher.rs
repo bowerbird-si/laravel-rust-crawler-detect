@@ -56,8 +56,8 @@ impl CompiledMatcher {
             ),
         };
         let exclusions = match exclusions {
-            Some(patterns) => custom_patterns(patterns, limits)?,
-            None => build_set(RAW_EXCLUSIONS, limits)?,
+            Some(patterns) => custom_exclusions(patterns, limits)?,
+            None => build_exclusion_set(RAW_EXCLUSIONS, limits)?,
         };
         Ok(Self {
             before,
@@ -67,15 +67,18 @@ impl CompiledMatcher {
     }
 
     pub(crate) fn find(&self, user_agent: &str) -> Option<String> {
-        let bytes = user_agent.as_bytes();
+        // PHP trims before stripping exclusions, replaces each exclusion run and its
+        // surrounding whitespace with one space, then rejects a blank result without
+        // trimming again. The space keeps surrounding tokens apart and preserves anchors.
+        let trimmed = trim_php(user_agent.as_bytes());
         let stripped = self.exclusions.as_ref().map_or_else(
-            || Cow::Borrowed(bytes),
-            |re| re.replace_all(bytes, b"".as_slice()),
+            || Cow::Borrowed(trimmed),
+            |re| re.replace_all(trimmed, b" ".as_slice()),
         );
-        let whitespace = |byte: &u8| matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\0' | 0x0b);
-        let start = stripped.iter().position(|byte| !whitespace(byte))?;
-        let end = stripped.iter().rposition(|byte| !whitespace(byte))?;
-        let agent = &stripped[start..=end];
+        if trim_php(&stripped).is_empty() {
+            return None;
+        }
+        let agent = &stripped[..];
 
         let before = self.before.as_ref().and_then(|re| re.find(agent));
         // The second built-in regex exists only when the built-in Yandex rule is active.
@@ -91,6 +94,21 @@ impl CompiledMatcher {
         .min_by_key(|&(start, _)| start)
         .map(|(_, matched)| String::from_utf8_lossy(matched).into_owned())
     }
+}
+
+fn is_php_trim_whitespace(byte: &u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\0' | 0x0b)
+}
+
+fn trim_php(bytes: &[u8]) -> &[u8] {
+    let Some(start) = bytes.iter().position(|byte| !is_php_trim_whitespace(byte)) else {
+        return &[];
+    };
+    let end = bytes
+        .iter()
+        .rposition(|byte| !is_php_trim_whitespace(byte))
+        .unwrap_or(start);
+    &bytes[start..=end]
 }
 
 fn find_yandex(agent: &[u8]) -> Option<(usize, &[u8])> {
@@ -131,6 +149,29 @@ fn custom_patterns(patterns: &[String], limits: Limits) -> Result<Option<Regex>,
         return Ok(None);
     }
     compile_custom(patterns, limits).map(|(_, regex)| Some(regex))
+}
+
+fn custom_exclusions(patterns: &[String], limits: Limits) -> Result<Option<Regex>, CrawlerDetectError> {
+    if patterns.is_empty() {
+        return Ok(None);
+    }
+    let (union, _) = compile_custom(patterns, limits)?;
+    build_exclusion_pattern(&union, limits).map(Some)
+}
+
+fn build_exclusion_set(patterns: &[&str], limits: Limits) -> Result<Option<Regex>, CrawlerDetectError> {
+    let joined = join_patterns(patterns, limits)?;
+    build_exclusion_pattern(&joined, limits).map(Some)
+}
+
+fn build_exclusion_pattern(joined: &str, limits: Limits) -> Result<Regex, CrawlerDetectError> {
+    let pattern = format!("(?:\\s*{joined})+\\s*");
+    if pattern.len() > limits.max_regex_size_bytes() {
+        return Err(CrawlerDetectError::RegexLimitExceeded {
+            message: format!("pattern source exceeds {} bytes", limits.max_regex_size_bytes()),
+        });
+    }
+    build_pattern(&pattern, limits)
 }
 
 fn compile_custom(

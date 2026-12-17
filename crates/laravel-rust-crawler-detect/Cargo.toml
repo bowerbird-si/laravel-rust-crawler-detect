@@ -16,7 +16,7 @@ authors.workspace = true
 
 [dependencies]
 laravel-rust = { workspace = true }
-laravel-rust-crawler-detect-core = { version = "0.1.0", path = "../laravel-rust-crawler-detect-core" }
+laravel-rust-crawler-detect-core = { version = "0.2.0", path = "../laravel-rust-crawler-detect-core" }
 thiserror = { workspace = true }
 
 [dev-dependencies]
