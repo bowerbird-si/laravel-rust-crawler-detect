@@ -36,9 +36,8 @@ fn input_and_header_limits_enforced() -> Result<(), CrawlerDetectError> {
         Err(CrawlerDetectError::InputTooLong { len: 11, max: 10 })
     );
     assert!(!detector.detect_headers([("Cookie", "12345678901")])?.is_crawler());
-    detector.try_set_http_headers([("User-Agent", "Googlebot"), ("From", "")])?;
     assert_eq!(
-        detector.try_set_user_agent(None),
+        detector.try_set_http_headers([("User-Agent", "Googlebot"), ("From", "")]),
         Err(CrawlerDetectError::InputTooLong { len: 11, max: 10 })
     );
     assert_eq!(detector.get_user_agent(), Some("Googlebot "));
@@ -54,11 +53,11 @@ fn custom_patterns_and_exclusions_work() -> Result<(), CrawlerDetectError> {
     let mut detector = CrawlerDetect::builder()
         .crawlers(["^indexer", "agent-..", r"\d{2}"])
         .exclusions(["noise"])
-        .headers([("X-Device", "NOISEIndexer/1.0"), ("User-Agent", "Googlebot")])
+        .headers([("X-Device", "Indexer/1.0 NOISE"), ("User-Agent", "Googlebot")])
         .ua_http_headers(["X-Device"])
         .build()?;
     assert_eq!(detector.get_ua_http_headers(), &["HTTP_X_DEVICE"]);
-    assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
+    assert_eq!(detector.get_user_agent(), Some("Indexer/1.0 NOISE "));
     assert!(detector.try_is_crawler(None)?);
     assert_eq!(detector.get_matches(), Some("Indexer"));
     assert_eq!(detector.detect("agent-🐈é")?.matches(), Some("agent-�"));
@@ -66,7 +65,7 @@ fn custom_patterns_and_exclusions_work() -> Result<(), CrawlerDetectError> {
     assert!(!detector.detect("agent-a\n.")?.is_crawler());
     assert!(!detector.detect("Googlebot Yandex")?.is_crawler());
     assert!(!detector.detect("٣١")?.is_crawler());
-    assert_eq!(detector.get_user_agent(), Some("NOISEIndexer/1.0 "));
+    assert_eq!(detector.get_user_agent(), Some("Indexer/1.0 NOISE "));
     assert_eq!(detector.get_matches(), Some("Indexer"));
     let empty = CrawlerDetect::builder()
         .crawlers(std::iter::empty::<String>())
@@ -177,18 +176,79 @@ fn builtin_ascii_folding_byte_dots_and_php_trim() -> Result<(), CrawlerDetectErr
 }
 
 #[test]
+fn exclusion_replacement_preserves_token_boundaries_and_anchors() -> Result<(), CrawlerDetectError> {
+    let detector = CrawlerDetect::new();
+    for input in [
+        "boLinuxt",
+        "crLinuxawl",
+        "Mozilla/5.0 git/2.0",
+        "Mozilla/5.0",
+        "   \t\n\r\0\x0b  ",
+        "Mozilla/5.0 Safari/537.36 Linux x64",
+    ] {
+        let detection = detector.detect(input)?;
+        assert!(!detection.is_crawler(), "{input}");
+        assert_eq!(detection.matches(), None, "{input}");
+    }
+    for input in ["git/2.0", "  git/2.0", "\tgit/2.0\0"] {
+        let detection = detector.detect(input)?;
+        assert!(detection.is_crawler(), "{input}");
+        assert_eq!(detection.matches(), Some("git/"), "{input}");
+    }
+    let custom = CrawlerDetect::builder()
+        .crawlers(["^internal-indexer"])
+        .exclusions(["noise"])
+        .build()?;
+    assert!(custom.detect("internal-indexer/1.0 noise")?.is_crawler());
+    assert!(!custom.detect("noise internal-indexer/1.0")?.is_crawler());
+    Ok(())
+}
+
+#[test]
+fn set_http_headers_rebuilds_user_agent_unless_explicit() -> Result<(), CrawlerDetectError> {
+    let mut detector = CrawlerDetect::with_headers([("User-Agent", "Googlebot/2.1")]);
+    assert_eq!(detector.get_user_agent(), Some("Googlebot/2.1 "));
+    assert!(detector.try_is_crawler(None)?);
+    detector.try_set_http_headers([(
+        "User-Agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0",
+    )])?;
+    assert_eq!(
+        detector.get_user_agent(),
+        Some("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 ")
+    );
+    assert!(!detector.try_is_crawler(None)?);
+
+    let mut detector = CrawlerDetect::with_headers([("User-Agent", "Googlebot/2.1")]);
+    detector.try_set_user_agent(Some("curl/8.4.0"))?;
+    detector.try_set_http_headers([(
+        "User-Agent",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0",
+    )])?;
+    assert_eq!(detector.get_user_agent(), Some("curl/8.4.0"));
+    detector.try_set_user_agent(None)?;
+    assert_eq!(
+        detector.get_user_agent(),
+        Some("Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:130.0) Gecko/20100101 Firefox/130.0 ")
+    );
+    detector.try_set_http_headers([("User-Agent", "bingbot/2.0")])?;
+    assert_eq!(detector.get_user_agent(), Some("bingbot/2.0 "));
+    Ok(())
+}
+
+#[test]
 fn upstream_fixture_constants_match_expected_counts_and_invariants() {
-    assert_eq!(RAW_CRAWLERS.len(), 1_489);
-    assert_eq!(RAW_EXCLUSIONS.len(), 53);
+    assert_eq!(RAW_CRAWLERS.len(), 1_741);
+    assert_eq!(RAW_EXCLUSIONS.len(), 72);
     assert_eq!(RAW_CRAWLERS.first(), Some(&" YLT"));
-    assert_eq!(RAW_CRAWLERS.get(1_459), Some(&"Yandex(?!Search)"));
+    assert_eq!(RAW_CRAWLERS.get(1_711), Some(&"Yandex(?!Search)"));
     assert!(
         RAW_CRAWLERS
             .last()
             .is_some_and(|pattern| pattern.starts_with(r"[a-z0-9\-_]*(bot|"))
     );
     assert_eq!(RAW_EXCLUSIONS.first(), Some(&r"Safari\/[\d\.]*"));
-    assert_eq!(RAW_EXCLUSIONS.last(), Some(&"YandexModule2"));
+    assert_eq!(RAW_EXCLUSIONS.last(), Some(&r"amaya\/[\d\.]+ libwww\/[\d\.]+"));
     assert!(
         RAW_CRAWLERS
             .iter()

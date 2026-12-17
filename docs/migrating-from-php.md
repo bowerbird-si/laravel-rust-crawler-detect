@@ -1,6 +1,6 @@
 # Migrating from PHP
 
-Side-by-side equivalents and deliberate differences when moving from `jaybizzle/crawler-detect` v1.4.3 and `jaybizzle/laravel-crawler-detect` v2.1.0 to Rust.
+Side-by-side equivalents and deliberate differences when moving from `jaybizzle/crawler-detect` master commit `0a5100bf` (after v1.4.3) and `jaybizzle/laravel-crawler-detect` v2.1.0 to Rust.
 
 ## Core API mapping
 
@@ -12,7 +12,7 @@ Side-by-side equivalents and deliberate differences when moving from `jaybizzle/
 | `$cd->isCrawler()` | `detector.is_crawler(None)` or `detector.try_is_crawler(None)` |
 | `$cd->isCrawler($ua)` | `detector.is_crawler(Some(ua))` (preserves PHP's `""`/`"0"` fallback to stored agent) or `detector.detect(ua)` (evaluates `ua` directly) |
 | `$cd->getMatches()` | `detector.get_matches()` or `detection.matches()` |
-| `$cd->setHttpHeaders($headers)` | `detector.try_set_http_headers(headers)` or `detector.set_http_headers(headers)` |
+| `$cd->setHttpHeaders($headers)` | `detector.try_set_http_headers(headers)` or `detector.set_http_headers(headers)` (rebuilds a header-derived user agent unless explicit) |
 | `$cd->getUaHttpHeaders()` | `detector.get_ua_http_headers()` or `default_ua_http_headers()` |
 | `$cd->setUserAgent($ua)` | `detector.try_set_user_agent(Some(ua))` / `detector.set_user_agent(None)` |
 | `$cd->getUserAgent()` | `detector.get_user_agent()` |

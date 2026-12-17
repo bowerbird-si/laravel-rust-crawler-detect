@@ -6,6 +6,54 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+Requires `laravel-rust` 0.3 and Rust 1.99+. Follows `jaybizzle/crawler-detect` `dev-master` (commit
+`0a5100bf`, unreleased after v1.4.3) and `jaybizzle/laravel-crawler-detect` v2.1.0.
+
+### Changed
+
+- **Breaking:** Follows `jaybizzle/crawler-detect` master commit `0a5100bf` (after v1.4.3) with
+  1,741 upstream crawler patterns (was 1,489), 72 exclusions (was 53), and updated AI-agent,
+  security-scanner, monitor, feed-reader, and false-positive rules. Detection output changes for
+  added and removed patterns.
+- **Breaking:** Exclusions are replaced with a single space together with surrounding whitespace
+  instead of removed (upstream #666), so stripping cannot join neighbouring tokens into a match or
+  move a token to an anchor at the start of the string. A blank result after PHP trim returns false.
+- **Breaking:** `CrawlerDetect::set_http_headers` rebuilds a user agent derived from headers unless
+  an explicit user agent was set through the constructor or `set_user_agent(Some(..))` (upstream
+  #678). Calling `set_user_agent(None)` makes the user agent follow headers again.
+
+### Added
+
+- Parity cases for exclusion spacing, explicit user-agent preservation across header replacement,
+  and new AI-agent, scanner, monitor, and false-positive patterns (122 fixture cases total).
+
+### Migration from 0.1
+
+If you replaced headers and expected the old user agent to remain, either let the detector follow
+the new headers or make the fixed agent explicit.
+
+Before:
+
+```rust
+let mut detector = CrawlerDetect::with_headers([("User-Agent", "Googlebot/2.1")]);
+detector.set_http_headers([("User-Agent", "Mozilla/5.0 Firefox/130.0")]);
+assert_eq!(detector.get_user_agent(), Some("Googlebot/2.1 "));
+```
+
+After:
+
+```rust
+let mut detector = CrawlerDetect::with_headers([("User-Agent", "Googlebot/2.1")]);
+detector.set_user_agent(Some("Googlebot/2.1"));
+detector.set_http_headers([("User-Agent", "Mozilla/5.0 Firefox/130.0")]);
+assert_eq!(detector.get_user_agent(), Some("Googlebot/2.1"));
+```
+
+Custom exclusions at the start of a user agent now leave a leading space, so anchored custom
+crawler patterns such as `^indexer` no longer match a token that only appeared after the exclusion.
+
 ## [0.1.0] - 2026-12-15
 
 Requires `laravel-rust` 0.3 and Rust 1.99+. Follows `jaybizzle/crawler-detect` v1.4.3 and

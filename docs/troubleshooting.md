@@ -29,7 +29,7 @@ Diagnose common configuration errors, header normalization surprises, oversized-
 ## `Amazon CloudFront` or `YandexSearch` is not flagged as a crawler
 
 - **Symptom:** `is_crawler("Amazon CloudFront")` or `is_crawler("... YandexSearch/24.1")` returns `false`.
-- **Cause:** Both are intentional upstream rules in `jaybizzle/crawler-detect` v1.4.3. `Amazon CloudFront` represents CDN origin fetches on behalf of real visitors, and `YandexSearch` is the consumer Yandex browser/app excluded by `Yandex(?!Search)`.
+- **Cause:** Both are intentional upstream rules in `jaybizzle/crawler-detect` master commit `0a5100bf` (after v1.4.3). `Amazon CloudFront` represents CDN origin fetches on behalf of real visitors, and `YandexSearch` is the consumer Yandex browser/app excluded by `Yandex(?!Search)`.
 - **Fix:** No fix needed when following upstream parity. If your application specifically needs to classify them differently, supply custom patterns with `CrawlerDetect::builder()`.
 
 ## Non-UTF-8 bytes in `User-Agent` headers

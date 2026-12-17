@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "jaybizzle/crawler-detect": "1.4.3",
+        "jaybizzle/crawler-detect": "dev-master#0a5100bf3044993b6c754675269dab4fa5be8dc9 as 1.4.3",
         "jaybizzle/laravel-crawler-detect": "2.1.0",
         "laravel/framework": "^13.0"
     },

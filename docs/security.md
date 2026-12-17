@@ -10,7 +10,7 @@ Clients control the contents of `User-Agent`, `From`, `Sec-CH-UA`, and proxy hea
 
 ## Regex costs and resource limits
 
-The crawler matcher uses Rust byte regexes with a linear ASCII scan for the built-in Yandex rule. A single regex search takes at most `O(m * n)` time for a compiled expression of size `m` and an input of `n` bytes. Exclusion removal uses repeated searches via `replace_all`. The 53 built-in exclusions run on bounded input. Custom exclusions with overlapping wildcards can take `O(m * n^2)` time within that same limit. [Regex time complexity](https://docs.rs/regex/1/regex/bytes/struct.Regex.html#method.replace_all)
+The crawler matcher uses Rust byte regexes with a linear ASCII scan for the built-in Yandex rule. A single regex search takes at most `O(m * n)` time for a compiled expression of size `m` and an input of `n` bytes. Exclusion replacement uses repeated searches via `replace_all`. The 72 built-in exclusions run on bounded input. Custom exclusions with overlapping wildcards can take `O(m * n^2)` time within that same limit. [Regex time complexity](https://docs.rs/regex/1/regex/bytes/struct.Regex.html#method.replace_all)
 
 `Limits` caps the user agent at 16,384 bytes and the header count at 256 entries by default. Regex source and approximate compiled size are capped at 2 MiB per expression. Each custom list can contain up to 2,048 patterns. The separate DFA limit controls the approximate capacity of the lazy cache.
 

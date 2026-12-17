@@ -3,7 +3,7 @@
 `laravel-rust-crawler-detect` classifies HTTP requests using `User-Agent` and related headers.
 Treat the header names and values as untrusted. Use `CrawlerDetectBuilder` for trusted startup
 configuration, including crawler and exclusion patterns. The built-in lists are generated from
-pinned `jaybizzle/crawler-detect` v1.4.3 data and checked by `scripts/sync_upstream_data.py`.
+pinned `jaybizzle/crawler-detect` dev-master (0a5100bf) data and checked by `scripts/sync_upstream_data.py`.
 
 Classification is a heuristic. Clients can spoof crawler headers. Use verified identity for
 authorization and crawler-specific privileges.
@@ -12,8 +12,8 @@ authorization and crawler-specific privileges.
 
 The Rust `regex` engine evaluates a single search in at most `O(m * n)` time, where `m` is the
 compiled regex size and `n` is the input length in bytes. Built-in Yandex lookahead uses a
-linear ASCII byte scan. The 53 built-in exclusions safely run on bounded input. Exclusion
-removal uses `replace_all`, which may run repeated searches. Custom exclusions with overlapping
+linear ASCII byte scan. The 72 built-in exclusions safely run on bounded input. Exclusion
+replacement uses `replace_all`, which may run repeated searches. Custom exclusions with overlapping
 wildcards can reach `O(m * n^2)` time within `max_input_bytes`. [Regex time complexity](https://docs.rs/regex/1/regex/bytes/struct.Regex.html#method.replace_all)
 
 | Limit | Default | Applies to |
