@@ -19,8 +19,8 @@ Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust = { version = "0.3", default-features = false }
-laravel-rust-crawler-detect = "0.1"
+laravel-rust = { version = "0.4", default-features = false }
+laravel-rust-crawler-detect = "0.2"
 ```
 
 If you only need framework-free detection in a CLI, queue worker, or standalone service, depend on `laravel-rust-crawler-detect-core` instead:
