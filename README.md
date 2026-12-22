@@ -113,7 +113,7 @@ cached detection only after a successful evaluation by the same detector.
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-36 tests · 122 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
+37 tests · 122 PHP fixtures · 4 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

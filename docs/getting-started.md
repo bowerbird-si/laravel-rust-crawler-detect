@@ -5,7 +5,7 @@ Install `laravel-rust-crawler-detect`, register `CrawlerDetectServiceProvider`, 
 ## Prerequisites
 
 - Rust 1.99 or newer (edition 2024)
-- Laravel for Rust `0.3` (not needed if you only use `laravel-rust-crawler-detect-core`)
+- Laravel for Rust `0.4` (not needed if you only use `laravel-rust-crawler-detect-core`)
 
 ## Install
 

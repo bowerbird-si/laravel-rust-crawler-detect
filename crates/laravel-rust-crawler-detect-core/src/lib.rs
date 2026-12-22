@@ -460,6 +460,10 @@ impl CrawlerDetectBuilder {
     }
 
     /// Constructs the detector and reports invalid patterns or exceeded limits.
+    ///
+    /// An explicit user agent from [`Self::user_agent`] is stored before the headers,
+    /// so each header value is limited on its own. Without one, the user agent is
+    /// built from the headers and must fit the input limit together.
     pub fn build(self) -> Result<CrawlerDetect, CrawlerDetectError> {
         let crawlers = self.crawlers.transpose()?;
         let exclusions = self.exclusions.transpose()?;
@@ -471,8 +475,16 @@ impl CrawlerDetectBuilder {
             ua_http_headers: self.ua_http_headers.map(Arc::from),
             ..CrawlerDetect::new()
         };
-        detector.try_set_http_headers(self.headers)?;
-        detector.try_set_user_agent(self.user_agent.as_deref())?;
+        match self.user_agent.as_deref() {
+            Some(user_agent) => {
+                detector.try_set_user_agent(Some(user_agent))?;
+                detector.try_set_http_headers(self.headers)?;
+            }
+            None => {
+                detector.try_set_http_headers(self.headers)?;
+                detector.try_set_user_agent(None)?;
+            }
+        }
         Ok(detector)
     }
 }

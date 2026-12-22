@@ -250,6 +250,7 @@ tests = [
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::compiled_regex_limit_is_enforced",
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::custom_patterns_have_count_and_source_budgets",
   "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builder_stops_consuming_pattern_iterators_at_limit",
+  "crates/laravel-rust-crawler-detect-core/tests/behavior.rs::builder_keeps_explicit_user_agent_despite_long_headers",
 ]
 
 [[ability]]

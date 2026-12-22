@@ -237,6 +237,30 @@ fn set_http_headers_rebuilds_user_agent_unless_explicit() -> Result<(), CrawlerD
 }
 
 #[test]
+fn builder_keeps_explicit_user_agent_despite_long_headers() -> Result<(), CrawlerDetectError> {
+    // Each header value fits the input limit; together they are 27 bytes.
+    let limits = Limits::default().with_max_input_bytes(16);
+    let headers = [("User-Agent", "Mozilla/5.0 Fire"), ("From", "googlebot")];
+    let mut detector = CrawlerDetect::builder()
+        .limits(limits)
+        .headers(headers)
+        .user_agent("curl/8.4.0")
+        .build()?;
+    assert_eq!(detector.get_user_agent(), Some("curl/8.4.0"));
+    assert!(detector.try_is_crawler(None)?);
+    // Without one, the user agent comes from the headers and must fit the limit.
+    assert_eq!(
+        CrawlerDetect::builder()
+            .limits(limits)
+            .headers(headers)
+            .build()
+            .err(),
+        Some(CrawlerDetectError::InputTooLong { len: 27, max: 16 })
+    );
+    Ok(())
+}
+
+#[test]
 fn upstream_fixture_constants_match_expected_counts_and_invariants() {
     assert_eq!(RAW_CRAWLERS.len(), 1_741);
     assert_eq!(RAW_EXCLUSIONS.len(), 72);
