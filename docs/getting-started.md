@@ -5,28 +5,28 @@ Install `laravel-rust-crawler-detect`, register `CrawlerDetectServiceProvider`, 
 ## Prerequisites
 
 - Rust 1.99 or newer (edition 2024)
-- Laravel for Rust `0.4` (not needed if you only use `laravel-rust-crawler-detect-core`)
+- Laravel for Rust `0.5` (not needed if you only use `laravel-rust-crawler-detect-core`)
 
 ## Install
 
 Add the crate with Cargo:
 
 ```shellscript
-cargo add laravel-rust-crawler-detect@0.2
+cargo add laravel-rust-crawler-detect@0.3
 ```
 
 Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust = { version = "0.4", default-features = false }
-laravel-rust-crawler-detect = "0.2"
+laravel-rust = { version = "0.5", default-features = false }
+laravel-rust-crawler-detect = "0.3"
 ```
 
 If you only need framework-free detection in a CLI, queue worker, or standalone service, depend on `laravel-rust-crawler-detect-core` instead:
 
 ```shellscript
-cargo add laravel-rust-crawler-detect-core@0.2
+cargo add laravel-rust-crawler-detect-core@0.3
 ```
 
 ## Quick start

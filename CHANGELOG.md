@@ -6,6 +6,10 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
+Requires `laravel-rust` 0.5 (was 0.4).
+
 Follows `jaybizzle/crawler-detect` `dev-master` (commit
 `0a5100bf`, unreleased after v1.4.3) and `jaybizzle/laravel-crawler-detect` v2.1.0.
 
@@ -21,11 +25,13 @@ Follows `jaybizzle/crawler-detect` `dev-master` (commit
 - **Breaking:** `CrawlerDetect::set_http_headers` rebuilds a user agent derived from headers unless
   an explicit user agent was set through the constructor or `set_user_agent(Some(..))` (upstream
   #678). Calling `set_user_agent(None)` makes the user agent follow headers again.
+- **Breaking:** requires `laravel-rust` 0.5 (was 0.4).
 
 ### Added
 
 - Parity cases for exclusion spacing, explicit user-agent preservation across header replacement,
   and new AI-agent, scanner, monitor, and false-positive patterns (122 fixture cases total).
+- A Discord community badge, a "Questions and help" contact in the issue chooser and `SUPPORT.md`.
 
 ### Migration from 0.2
 
@@ -51,6 +57,26 @@ assert_eq!(detector.get_user_agent(), Some("Googlebot/2.1"));
 
 Custom exclusions at the start of a user agent now leave a leading space, so anchored custom
 crawler patterns such as `^indexer` no longer match a token that only appeared after the exclusion.
+
+Update both dependencies if you use the Laravel adapter.
+
+Before:
+
+```toml
+[dependencies]
+laravel-rust = "0.4"
+laravel-rust-crawler-detect = "0.2"
+```
+
+After:
+
+```toml
+[dependencies]
+laravel-rust = "0.5"
+laravel-rust-crawler-detect = "0.3"
+```
+
+If you use only `laravel-rust-crawler-detect-core`, update it to `"0.3"`. The core crate remains independent of Laravel.
 
 ## [0.2.0] - 2026-12-17
 

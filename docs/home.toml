@@ -1,6 +1,6 @@
 tagline = "Rust port of jaybizzle/crawler-detect: detect bots, crawlers and spiders from User-Agent and related HTTP headers."
 lead = "Matches 1,741 upstream crawler signatures and 72 exclusions across 11 canonical HTTP headers with bounded input, a framework-free core crate, and Laravel for Rust middleware and helpers. Verified against 122 PHP-generated fixtures."
-install = "cargo add laravel-rust-crawler-detect@0.2"
+install = "cargo add laravel-rust-crawler-detect@0.3"
 
 [[feature]]
 title = "Byte-based regex matching"
