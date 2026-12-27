@@ -13,8 +13,8 @@ that PHP itself generates.
 
 ```toml
 [dependencies]
-laravel-rust = { version = "0.5", default-features = false }
-laravel-rust-crawler-detect = "0.3"
+laravel-rust = { version = "0.7", default-features = false }
+laravel-rust-crawler-detect = "0.4"
 ```
 
 ```rust
@@ -108,7 +108,7 @@ cached detection only after a successful evaluation by the same detector.
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-crawler-detect` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
+| `laravel-rust-crawler-detect` | `laravel-rust` 0.7 | 0.7.0 | 0.7.0 | 1.99 |
 | `laravel-rust-crawler-detect-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
